@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest'
+import { checkWin, drawNext, makeCards, newGame, normalizeGame, WIN_KINDS, WINS } from './bingo'
+
+describe('cartelas', () => {
+  const cards = makeCards(12345, 500)
+  it('são únicas e respeitam as faixas de cada coluna', () => {
+    expect(new Set(cards.map(c => c.join())).size).toBe(500)
+    for (const card of cards) {
+      expect(new Set(card).size).toBe(25)
+      card.forEach((n, i) => {
+        expect(n).toBeGreaterThan((i % 5) * 15)
+        expect(n).toBeLessThanOrEqual((i % 5) * 15 + 15)
+      })
+    }
+  })
+  it('aumentar a quantidade preserva as já impressas', () => {
+    expect(makeCards(12345, 40)).toEqual(cards.slice(0, 40))
+  })
+  it('o algoritmo continua gerando as mesmas cartelas entre versões', () => {
+    expect(makeCards(1, 1)[0]).toMatchInlineSnapshot(`
+      [
+        10,
+        20,
+        37,
+        48,
+        65,
+        1,
+        25,
+        38,
+        53,
+        63,
+        8,
+        27,
+        32,
+        46,
+        61,
+        15,
+        22,
+        36,
+        52,
+        69,
+        14,
+        30,
+        34,
+        58,
+        71,
+      ]
+    `)
+  })
+})
+
+describe('vitória', () => {
+  const card = makeCards(7, 1)[0]
+  it('reconhece cada padrão e a bola que o completou', () => {
+    for (const kind of WIN_KINDS) for (const cells of WINS[kind].patterns) {
+      const drawn = cells.filter(i => i !== 12).map(i => card[i])
+      expect(checkWin(card, kind, drawn, true)).toMatchObject({ missing: 0, ball: drawn.length })
+      expect(checkWin(card, kind, drawn.slice(1), true).missing).toBe(1)
+    }
+  })
+  it('exige o centro quando ele não é livre', () => {
+    const row = [10, 11, 13, 14].map(i => card[i])
+    expect(checkWin(card, 'linha', row, true).missing).toBe(0)
+    expect(checkWin(card, 'linha', row, false).missing).toBe(1)
+  })
+  it('usa a linha que fechou primeiro', () => {
+    const drawn = [5, 6, 7, 8, 9, 0, 1, 2, 3, 4].map(i => card[i])
+    expect(checkWin(card, 'linha', drawn, true).ball).toBe(5)
+  })
+})
+
+it('sorteia as 75 bolas sem repetir', () => {
+  const drawn: number[] = []
+  for (let n = drawNext(drawn); n; n = drawNext(drawn)) drawn.push(n)
+  expect([...drawn].sort((a, b) => a - b)).toEqual(Array.from({ length: 75 }, (_, i) => i + 1))
+})
+
+describe('importação', () => {
+  it('preserva um jogo exportado', () => {
+    const g = { ...newGame(), name: 'Natal', drawn: [3, 70], winners: [{ card: 2, kind: 'linha' as const, ball: 9 }] }
+    expect({ ...normalizeGame(JSON.parse(JSON.stringify(g))), updatedAt: 0 }).toEqual({ ...g, updatedAt: 0 })
+  })
+  it('recusa lixo e corrige valores inválidos', () => {
+    expect(normalizeGame(null)).toBeUndefined()
+    expect(normalizeGame({ name: 'x' })).toBeUndefined()
+    const g = normalizeGame({ name: 'x', seed: 1, cardCount: 1e9, perPage: 3, theme: 'toString', wins: ['nada'], drawn: [0, 5, 5, 99, 'a'], titleImage: 'http://x' })!
+    expect(g).toMatchObject({ cardCount: 500, perPage: 4, theme: 'natal', drawn: [5], wins: WIN_KINDS })
+    expect(g.titleImage).toBeUndefined()
+  })
+})

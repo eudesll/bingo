@@ -1,0 +1,33 @@
+/* Cartela: tudo é proporcional ao próprio tamanho, então serve para tela e papel. */
+.bcard { container-type: size; width: 100%; height: 100%; print-color-adjust: exact; -webkit-print-color-adjust: exact; color: #1c1410 }
+.bcard-in { height: 100%; display: flex; flex-direction: column; background: #fffdf7; border: .8cqmin solid var(--card); border-radius: 3.5cqmin; overflow: hidden }
+.bcard header { flex: 0 0 19cqh; min-height: 0; display: grid; place-items: center; padding: 1.5cqmin 3cqmin; background: var(--card); color: #fff; text-align: center }
+.bcard header img { width: 100%; height: 100%; min-height: 0; object-fit: contain }
+.bcard header strong { font: 400 min(13cqh, calc(150cqw / var(--len))) / 1.05 'Titan One'; white-space: nowrap }
+.bgrid { flex: 1; min-height: 0; display: grid; grid-template: 1.05fr repeat(5, 1fr) / repeat(5, 1fr); gap: 1cqmin; padding: 2cqmin 2cqmin 0 }
+.bgrid > * { display: grid; place-items: center; min-width: 0; min-height: 0; border-radius: 1.8cqmin; padding-bottom: .1em; font: 400 min(9.4cqh, 12cqw) / 1 'Titan One' }
+.bgrid b { background: var(--c); color: #fff } .bgrid span { border: .45cqmin solid color-mix(in srgb, var(--c), #fff 45%); background: #fff }
+.bgrid .free { background: color-mix(in srgb, var(--accent), #fff 55%) } .bgrid svg { width: min(11cqh, 14cqw); fill: var(--card) }
+.bgrid .hit { background: var(--c); color: #fff; border-color: var(--c) } .bgrid .hit svg { fill: #fff } .bgrid .win { box-shadow: 0 0 0 1.1cqmin #f7c22e; z-index: 1 }
+.bcard footer { flex: 0 0 6.2cqh; display: flex; align-items: center; justify-content: space-between; padding: 0 3.5cqmin; font: 600 min(3.3cqh, 4.6cqw) / 1 'Figtree Variable', sans-serif } .bcard footer b { font-size: 1.25em }
+
+.print-view { padding: 0 0 40px; }
+.print-bar { position: sticky; top: 0; z-index: 5; background: var(--bg2); border-bottom: 1px solid var(--line); padding: 14px 24px; flex-wrap: wrap }
+.print-options { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: end } .print-options > div { display: grid; gap: 4px } .print-options input[type='number'] { width: 86px } .print-options .switch { min-height: 46px }
+.print-note { text-align: center; padding: 0 20px; margin: 0 auto 20px; max-width: 80ch }
+.sheets { --w: 210mm; --h: 297mm; --cols: 1; --rows: 1; display: grid; justify-content: center; gap: 24px; overflow-x: auto; padding: 0 16px }
+.sheets.landscape { --w: 297mm; --h: 210mm }
+.per2 { --cols: 2 } .per4 { --cols: 2; --rows: 2 } .per6 { --cols: 2; --rows: 3 }
+.sheet { width: var(--w); height: calc(var(--h) - .3mm); padding: 3mm; background: #fff; display: grid; grid-template: repeat(var(--rows), minmax(0, 1fr)) / repeat(var(--cols), minmax(0, 1fr)); overflow: hidden; box-shadow: 0 10px 30px #0008; content-visibility: auto; contain-intrinsic-size: var(--w) var(--h) }
+.slot { padding: 2mm; min-width: 0; min-height: 0 }
+.per2 .slot:nth-child(odd), .per4 .slot:nth-child(odd), .per6 .slot:nth-child(odd) { border-right: .25mm dashed #999 }
+.per4 .slot:nth-child(-n + 2), .per6 .slot:nth-child(-n + 4) { border-bottom: .25mm dashed #999 }
+.economy .bcard-in { border-color: #333; background: #fff } .economy .bcard header { background: #fff; color: #111; border-bottom: .4cqmin solid #333 }
+.economy .bgrid b { background: #fff; color: #111; border: .45cqmin solid #333 } .economy .bgrid span { border-color: #888; background: #fff } .economy .bgrid svg { fill: #fff; stroke: #333; stroke-width: 1.2 }
+
+@media print {
+  html, body { background: #fff !important; min-height: 0; overflow: visible }
+  .print-bar, .print-note, .toast { display: none !important }
+  .print-view { padding: 0 } .sheets { display: block; padding: 0; overflow: visible }
+  .sheet { box-shadow: none; content-visibility: visible; break-after: page; break-inside: avoid } .sheet:last-child { break-after: auto }
+}
