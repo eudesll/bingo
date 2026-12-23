@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import confetti from 'canvas-confetti'
 import { renderSVG } from 'uqr'
-import { ArrowLeft, Dices, Maximize, Minimize, Pause, Play as PlayIcon, RotateCcw, Search, Smartphone, Volume2, VolumeX } from 'lucide-react'
-import { BALL_COLORS, cardLabel, colorOf, drawNext, letterOf, LETTERS, range, TOTAL, WINS, type Game, type WinKind, type Winner } from './bingo'
+import { ArrowLeft, CircleHelp, Dices, Maximize, Minimize, Pause, Play as PlayIcon, RotateCcw, Search, Smartphone, Undo2, Volume2, VolumeX } from 'lucide-react'
+import { BALL_COLORS, cardLabel, colorOf, drawNext, letterOf, LETTERS, range, TOTAL, undoLast, type Game, type WinKind, type Winner } from './bingo'
 import { hush, playClack, playRattle, playReveal, playRoll, prepare, say, unlock } from './audio'
 import { GlobeScene } from './scene'
 import { Ball, Confirm, Dialog, PatternIcon, useWakeLock, type Ask } from './ui'
 import { celebrate, Check, Party } from './Check'
-import { toState, validateAward, type Command } from './match'
+import { winOf } from './patterns'
+import { NewRound } from './WinShapes'
+import { Hotkeys, Key } from './Hotkeys'
+import { nextRound, toState, validateAward, type Command } from './match'
 import { controlUrl, host, newToken } from './remote'
 import { Garland } from './Scenery'
 
@@ -29,6 +32,8 @@ export function Play({ game, onChange }: { game: Game; onChange: (g: Game) => vo
   const [auto, setAuto] = useState(false)
   const [checking, setChecking] = useState(false)
   const [ask, setAsk] = useState<Ask>()
+  const [round, setRound] = useState(false)
+  const [help, setHelp] = useState(false)
   const [party, setParty] = useState<Winner>()
   const [full, setFull] = useState(false)
   const [no3d, setNo3d] = useState(false)
@@ -37,7 +42,7 @@ export function Play({ game, onChange }: { game: Game; onChange: (g: Game) => vo
   const current = shown.at(-1)
   const called = useMemo(() => new Set(shown), [shown.length, game.drawn])
   const done = game.drawn.length >= TOTAL
-  const paused = checking || !!ask || !!party
+  const paused = checking || !!ask || !!party || round || help
   const later = (ms: number, f: () => void) => timers.current.push(window.setTimeout(f, ms))
 
   useEffect(() => {
@@ -116,6 +121,12 @@ export function Play({ game, onChange }: { game: Game; onChange: (g: Game) => vo
     else if (k === 'c') { e.preventDefault(); openCheck() }
     else if (k === 'f') toggleFull()
     else if (k === 'a' && !done) setAuto(v => !v)
+    else if (k === 'z') askUndo()
+    else if (k === 'n') { if (!lock.current) setRound(true) }
+    else if (k === 'r') repeat()
+    else if (k === 'v') toggleVoice(!game.voice)
+    else if (k === 'm') openPair()
+    else if (k === '?' || k === 'h') setHelp(true)
   }
   useEffect(() => {
     const on = (e: KeyboardEvent) => keys.current!(e)
@@ -134,15 +145,36 @@ export function Play({ game, onChange }: { game: Game; onChange: (g: Game) => vo
     celebrate(g, winner, later)
   }
 
-  const restart = () => {
+  const restart = (wins: WinKind[]) => {
     timers.current.forEach(clearTimeout)
     timers.current = []
     lock.current = false
     setBusy(false); setHidden(0); setAuto(false); setParty(undefined)
     hush()
     scene.current?.reset()
-    onChange({ ...live.current, drawn: [], winners: [], updatedAt: Date.now() })
+    onChange({ ...live.current, ...nextRound(live.current, wins), updatedAt: Date.now() })
   }
+
+  const undo = () => {
+    const g = live.current
+    if (lock.current || !g.drawn.length) return
+    timers.current.forEach(clearTimeout)
+    timers.current = []
+    hush()
+    setAuto(false); setParty(undefined)
+    const next = undoLast(g)
+    onChange({ ...g, ...next, updatedAt: Date.now() })
+    scene.current?.undo(g.drawn.at(-1)!, next.drawn)
+  }
+  const askUndo = () => {
+    const n = live.current.drawn.at(-1)
+    if (!n || lock.current) return
+    const lost = live.current.winners.length - undoLast(live.current).winners.length
+    setAsk({ title: `Desfazer ${letterOf(n)} ${n}?`, yes: 'Desfazer bola', run: undo,
+      text: `A bola volta para o globo e pode sair de novo.${lost ? ' O prêmio que ela completou também será retirado.' : ''}` })
+  }
+  const repeat = () => { const n = live.current.drawn.at(-1); if (n && !lock.current) void say(live.current.voice, n) }
+  const openPair = () => { unlock(); if (!token) setToken(newToken()); setPairing(true) }
 
   const toggleVoice = (on: boolean) => {
     const g = live.current
@@ -169,8 +201,9 @@ export function Play({ game, onChange }: { game: Game; onChange: (g: Game) => vo
     else if (c.t === 'award') award(c.card, c.kind)
     else if (c.t === 'resume') setParty(undefined)
     else if (c.t === 'voice') toggleVoice(c.on)
-    else if (c.t === 'repeat') { if (current) void say(live.current.voice, current) }
-    else restart()
+    else if (c.t === 'repeat') repeat()
+    else if (c.t === 'undo') undo()
+    else restart(c.wins)
   }
   useEffect(() => {
     if (!token) return
@@ -183,17 +216,17 @@ export function Play({ game, onChange }: { game: Game; onChange: (g: Game) => vo
   const unpair = () => { sessionStorage.removeItem(TOKEN_KEY); setToken(''); setPairing(false) }
 
   return (
-    <main className="play">
+    <main className={`play ${phones ? 'remote' : ''}`}>
       <div className="globe"><canvas ref={canvas} aria-hidden /></div>
       <Garland theme={game.theme} flash={shown.length} color={current ? colorOf(current) : undefined} party={!!party} />
 
       <section className="side">
         <header className="title">{game.titleImage ? <img src={game.titleImage} alt={game.name} /> : <h1>{game.name}</h1>}</header>
-        <ul className="prizes" aria-label="Formas de ganhar">
+        <ul className={`prizes ${game.wins.length > 5 ? 'many' : ''}`} aria-label="Formas de ganhar">
           {game.wins.map(k => {
             const w = game.winners.filter(x => x.kind === k)
-            return <li key={k} className={w.length ? 'taken' : ''}><PatternIcon kind={k} /><span><b>{WINS[k].label}</b>
-              <small>{w.length ? `Cartela ${w.map(x => cardLabel(x.card)).join(', ')}` : 'Valendo'}</small></span></li>
+            return <li key={k} className={w.length ? 'taken' : ''}><PatternIcon of={winOf(game, k)} /><span><b>{winOf(game, k).label}</b>
+              {(w.length > 0 || game.wins.length <= 5) && <small>{w.length ? `Cartela ${w.map(x => cardLabel(x.card)).join(', ')}` : 'Valendo'}</small>}</span></li>
           })}
         </ul>
       </section>
@@ -222,25 +255,28 @@ export function Play({ game, onChange }: { game: Game; onChange: (g: Game) => vo
         <p className="counter"><b>{shown.length}</b> de {TOTAL} bolas</p>
       </section>
 
+      {!phones && (
         <nav className="controls" onClick={e => (e.target as HTMLElement).closest('button')?.blur()}>
-          <button className="btn primary draw" onClick={draw} disabled={busy || done}><Dices /> {done ? 'Todas as bolas saíram' : 'Sortear bola'}</button>
-          <button className={`btn ghost ${auto ? 'active' : ''}`} onClick={() => setAuto(v => !v)} disabled={done} aria-pressed={auto}>{auto ? <Pause /> : <PlayIcon />} {auto ? 'Pausar' : 'Automático'}</button>
-          <button className="btn gold" onClick={openCheck} disabled={busy}><Search /> Conferir cartela</button>
+          <button className="btn primary draw" onClick={draw} disabled={busy || done}><Dices /> {done ? 'Todas as bolas saíram' : 'Sortear bola'}<Key k="Espaço" /></button>
+          <button className={`btn ghost ${auto ? 'active' : ''}`} onClick={() => setAuto(v => !v)} disabled={done} aria-pressed={auto}>{auto ? <Pause /> : <PlayIcon />} {auto ? 'Pausar' : 'Automático'}<Key k="A" /></button>
+          <button className="btn gold" onClick={openCheck} disabled={busy}><Search /> Conferir cartela<Key k="C" /></button>
           <span className="icons">
-            <button className="icon" title="Voz" aria-label="Voz" aria-pressed={!!game.voice} onClick={() => toggleVoice(!game.voice)}>{game.voice ? <Volume2 /> : <VolumeX />}</button>
-            <button className={`icon ${phones ? 'linked' : ''}`} title="Controle pelo celular" aria-label={phones ? 'Celular conectado' : 'Controle pelo celular'} onClick={() => { unlock(); if (!token) setToken(newToken()); setPairing(true) }}><Smartphone /></button>
-            <button className="icon" title="Nova rodada" aria-label="Nova rodada" disabled={!game.drawn.length} onClick={() => setAsk({
-              title: 'Começar nova rodada?', yes: 'Nova rodada', run: restart,
-              text: 'Todas as bolas voltam para o globo e os ganhadores desta rodada são apagados. As cartelas continuam valendo.',
-            })}><RotateCcw /></button>
-            <button className="icon" title="Tela cheia (F)" aria-label="Tela cheia" onClick={toggleFull}>{full ? <Minimize /> : <Maximize />}</button>
+            <button className="icon" title="Desfazer última bola" aria-label="Desfazer última bola" disabled={busy || !game.drawn.length} onClick={askUndo}><Undo2 /><Key k="Z" /></button>
+            <button className="icon" title="Nova rodada" aria-label="Nova rodada" disabled={busy} onClick={() => setRound(true)}><RotateCcw /><Key k="N" /></button>
+            <button className="icon" title="Voz" aria-label="Voz" aria-pressed={!!game.voice} onClick={() => toggleVoice(!game.voice)}>{game.voice ? <Volume2 /> : <VolumeX />}<Key k="V" /></button>
+            <button className="icon" title="Controle pelo celular" aria-label="Controle pelo celular" onClick={openPair}><Smartphone /><Key k="M" /></button>
+            <button className="icon" title="Tela cheia" aria-label="Tela cheia" onClick={toggleFull}>{full ? <Minimize /> : <Maximize />}<Key k="F" /></button>
+            <button className="icon" title="Atalhos do teclado" aria-label="Atalhos do teclado" onClick={() => setHelp(true)}><CircleHelp /><Key k="?" /></button>
             <a className="icon" title="Sair do jogo" aria-label="Sair do jogo" href="#/" onClick={() => { if (document.fullscreenElement) void document.exitFullscreen() }}><ArrowLeft /></a>
           </span>
         </nav>
+      )}
 
       {checking && <Check game={game} onAward={(card, s) => award(card, s.kind)} onClose={() => setChecking(false)} />}
       {pairing && <Pair token={token} ready={ready} phones={phones} onUnpair={unpair} onClose={() => setPairing(false)} />}
       {phones > 0 && !touched && <button className="wake"><Volume2 /> Clique aqui uma vez para liberar o som</button>}
+      {round && <NewRound game={game} onClose={() => setRound(false)} onStart={restart} />}
+      {help && <Hotkeys onClose={() => setHelp(false)} />}
       {ask && <Confirm ask={ask} onClose={() => setAsk(undefined)} />}
       {party && <Party game={game} winner={party} onClose={() => setParty(undefined)} />}
     </main>

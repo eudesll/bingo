@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { parseCommand, validateAward } from './match'
-import { checkWin, DEFAULT_GAME, drawNext, makeCards, newGame, normalizeGame, WIN_KINDS, WINS } from './bingo'
+import { nextRound, parseCommand, validateAward } from './match'
+import { allWins, normalizeCustomWins, PARTY_WINS, WIN_KINDS, winClip, winOf } from './patterns'
+import { checkWin, DEFAULT_GAME, drawNext, makeCards, newGame, normalizeGame, undoLast } from './bingo'
 
 describe('cartelas', () => {
   const cards = makeCards(12345, 500)
@@ -52,21 +53,22 @@ describe('cartelas', () => {
 
 describe('vitória', () => {
   const card = makeCards(7, 1)[0]
+  const free = { freeCenter: true, customWins: PARTY_WINS }
   it('reconhece cada padrão e a bola que o completou', () => {
-    for (const kind of WIN_KINDS) for (const cells of WINS[kind].patterns) {
+    for (const kind of allWins(free)) for (const cells of winOf(free, kind).patterns) {
       const drawn = cells.filter(i => i !== 12).map(i => card[i])
-      expect(checkWin(card, kind, drawn, true)).toMatchObject({ missing: 0, ball: drawn.length })
-      expect(checkWin(card, kind, drawn.slice(1), true).missing).toBe(1)
+      expect(checkWin(free, card, kind, drawn)).toMatchObject({ missing: 0, ball: drawn.length })
+      expect(checkWin(free, card, kind, drawn.slice(1)).missing).toBe(1)
     }
   })
   it('exige o centro quando ele não é livre', () => {
     const row = [10, 11, 13, 14].map(i => card[i])
-    expect(checkWin(card, 'linha', row, true).missing).toBe(0)
-    expect(checkWin(card, 'linha', row, false).missing).toBe(1)
+    expect(checkWin(free, card, 'linha', row).missing).toBe(0)
+    expect(checkWin({ ...free, freeCenter: false }, card, 'linha', row).missing).toBe(1)
   })
   it('usa a linha que fechou primeiro', () => {
     const drawn = [5, 6, 7, 8, 9, 0, 1, 2, 3, 4].map(i => card[i])
-    expect(checkWin(card, 'linha', drawn, true).ball).toBe(5)
+    expect(checkWin(free, card, 'linha', drawn).ball).toBe(5)
   })
 })
 
@@ -102,7 +104,7 @@ describe('importação', () => {
 describe('controle remoto', () => {
   it('aceita só comandos bem formados', () => {
     expect(parseCommand({ t: 'draw', extra: 1 })).toEqual({ t: 'draw' })
-    for (const bad of [null, 'draw', { t: 'apagar' }, { t: 'auto', on: 'sim' }, { t: 'award', card: 1.5, kind: 'linha' }, { t: 'award', card: 1, kind: 'toString' }]) expect(parseCommand(bad)).toBeUndefined()
+    for (const bad of [null, 'draw', { t: 'apagar' }, { t: 'auto', on: 'sim' }, { t: 'award', card: 1.5, kind: 'linha' }, { t: 'award', card: 1, kind: 'a b' }, { t: 'restart' }, { t: 'restart', wins: [1] }]) expect(parseCommand(bad)).toBeUndefined()
   })
   it('só premia cartela que fechou, uma vez por padrão', () => {
     const g = { ...newGame(), seed: 7, cardCount: 3 }, row = makeCards(7, 2)[1].slice(0, 5)
@@ -111,5 +113,31 @@ describe('controle remoto', () => {
     expect(validateAward(g, 4, 'linha', row)).toBeUndefined()
     expect(validateAward({ ...g, wins: ['cheia'] }, 2, 'linha', row)).toBeUndefined()
     expect(validateAward({ ...g, winners: [{ card: 2, kind: 'linha', ball: 5 }] }, 2, 'linha', row)).toBeUndefined()
+  })
+})
+
+describe('formas personalizadas', () => {
+  it('Fazer o L é a primeira coluna com a última linha, e abre o jogo padrão', () => {
+    expect(PARTY_WINS[0]).toEqual({ id: 'fazer-o-l', name: 'Fazer o L', cells: [0, 5, 10, 15, 20, 21, 22, 23, 24] })
+    expect(DEFAULT_GAME.wins).toEqual(['fazer-o-l'])
+    expect(normalizeCustomWins(PARTY_WINS)).toEqual(PARTY_WINS)
+  })
+  it('descarta formas inválidas, repetidas ou só com o centro', () => {
+    const ok = { id: 'c-1', name: ' Teste ', cells: [3, 3, 99, -1, 'x', 1] }
+    expect(normalizeCustomWins([ok, ok, { id: 'linha', name: 'x', cells: [1] }, { id: 'c-2', name: 'x', cells: [12] }, { id: 'c-3', name: ' ', cells: [1] }, null]))
+      .toEqual([{ id: 'c-1', name: 'Teste', cells: [1, 3] }])
+  })
+  it('usa a gravação própria só enquanto o nome é o original', () => {
+    expect(winClip({ customWins: PARTY_WINS }, 'x-tudo')).toBe('x-tudo')
+    expect(winClip({ customWins: [{ ...PARTY_WINS[0], name: 'Outro' }] }, 'fazer-o-l')).toBe('bingo')
+  })
+  it('nova rodada zera a partida e só aceita formas do jogo', () => {
+    const g = { ...DEFAULT_GAME, drawn: [1], winners: [{ card: 1, kind: 'linha', ball: 1 }] }
+    expect(nextRound(g, ['x-tudo', 'inventada'])).toEqual({ drawn: [], winners: [], wins: ['x-tudo'] })
+    expect(nextRound(g, ['inventada']).wins).toEqual(['fazer-o-l'])
+  })
+  it('desfazer tira a última bola e só os prêmios que ela completou', () => {
+    const a = { card: 1, kind: 'linha', ball: 2 }, b = { card: 2, kind: 'linha', ball: 3 }
+    expect(undoLast({ drawn: [5, 6, 7], winners: [a, b] })).toEqual({ drawn: [5, 6], winners: [a] })
   })
 })

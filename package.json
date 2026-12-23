@@ -3,6 +3,10 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
+  "description": "Bingo animado de 75 bolas para festas, com cartelas para imprimir",
+  "license": "MIT",
+  "repository": "github:eudesll/bingo",
+  "engines": { "node": ">=22" },
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

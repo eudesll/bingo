@@ -147,7 +147,7 @@ dialog[open] { animation: pop .25s } @keyframes pop { from { opacity: 0; transfo
 .tray-label { grid-area: stage; align-self: end; justify-self: center; z-index: 2; margin-bottom: calc(var(--u) * .3); font-weight: 700; font-size: calc(var(--u) * 1.25); background: var(--panel); padding: .1em .9em; border-radius: 99px }
 .flat { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 30px } .flat > div { display: flex; gap: 8px } .flat .ball { animation: pop .5s }
 .side { grid-area: side; display: flex; flex-direction: column; justify-content: space-between; gap: calc(var(--u) * 1.4); padding: 72px 0 calc(var(--u) * 1.4) }
-.title { min-height: 0; flex: 0 1 auto; display: grid; place-items: center } .title img { width: 100%; max-height: 44vh; object-fit: contain; filter: drop-shadow(0 6px 14px #0009) }
+.title { min-height: 24%; flex: 1 1 0; display: flex; flex-direction: column; overflow: hidden } .title img { width: 100%; height: 100%; min-height: 0; object-fit: contain; object-position: 50% 0; filter: drop-shadow(0 6px 14px #0009) }
 .title h1 { font-size: calc(var(--u) * 3.7); color: var(--accent); text-align: center; overflow-wrap: anywhere; text-shadow: 0 .06em 0 color-mix(in oklab, var(--accent), #000 55%), 0 .14em .3em #000c }
 .numbers { grid-area: numbers; display: flex; flex-direction: column; gap: calc(var(--u) * .7); padding: 72px 0 calc(var(--u) * 1.4) }
 .call { height: calc(var(--u) * 7.6); display: grid; place-items: center; text-align: center; font-size: calc(var(--u) * 1.4); font-weight: 600; background: var(--panel); border: 1px solid var(--line); border-radius: calc(var(--u) * 1.2) }
@@ -162,7 +162,10 @@ dialog[open] { animation: pop .25s } @keyframes pop { from { opacity: 0; transfo
 @keyframes lit { from { transform: scale(2.1) } }
 .counter { text-align: center; font-size: calc(var(--u) * 1.25); font-weight: 600; text-shadow: 0 1px 6px #000 }
 .counter b { font: 400 1.7em / 1 'Titan One'; color: var(--accent) }
-.prizes { list-style: none; padding: 0; display: grid; gap: calc(var(--u) * .5) } .prizes li { display: flex; align-items: center; gap: calc(var(--u) * 1); padding: calc(var(--u) * .65) calc(var(--u) * .9); border-radius: calc(var(--u) * .9); background: var(--panel); border: 1px solid var(--line); font-size: calc(var(--u) * 1.35); line-height: 1.2 } .prizes span:last-child { display: grid; min-width: 0 } .prizes small { color: var(--soft); font-size: calc(var(--u) * 1.1) }
+.prizes { list-style: none; padding: 0; display: grid; gap: calc(var(--u) * .5); flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin }
+.prizes.many { grid-template-columns: 1fr 1fr } .prizes.many li { padding: calc(var(--u) * .4) calc(var(--u) * .5); gap: calc(var(--u) * .6); font-size: calc(var(--u) * 1.08) } .prizes.many small { font-size: calc(var(--u) * .95) } .prizes.many .pattern { width: calc(var(--u) * 2.4); height: calc(var(--u) * 2.4) }
+.prizes b { overflow-wrap: anywhere }
+.prizes::-webkit-scrollbar { width: 6px } .prizes li { display: flex; align-items: center; gap: calc(var(--u) * 1); padding: calc(var(--u) * .65) calc(var(--u) * .9); border-radius: calc(var(--u) * .9); background: var(--panel); border: 1px solid var(--line); font-size: calc(var(--u) * 1.35); line-height: 1.2 } .prizes span:last-child { display: grid; min-width: 0 } .prizes small { color: var(--soft); font-size: calc(var(--u) * 1.1) }
 .prizes .pattern { width: calc(var(--u) * 2.9); height: calc(var(--u) * 2.9); gap: 1px } .prizes .taken { background: var(--accent); color: var(--accent-ink) } .taken small { color: inherit } .taken .pattern i { background: #0003 } .taken .pattern .on { background: var(--accent-ink) }
 .controls { grid-area: bar; position: relative; z-index: 2; display: flex; gap: calc(var(--u) * .7); align-items: stretch; margin: 0 calc(var(--u) * -1.4); padding: calc(var(--u) * .8) calc(var(--u) * 1.4); background: var(--panel); border-top: 1px solid var(--line) } .controls .btn { min-height: calc(var(--u) * 4); font-size: max(14px, calc(var(--u) * 1.35)); padding: 6px calc(var(--u) * 1.5) } .controls .draw { flex: 0 1 34% } .controls { justify-content: center }
 .icons { display: flex; gap: 4px } .icon { display: grid; place-items: center; width: max(40px, calc(var(--u) * 3.4)); border-radius: 10px; color: var(--soft); min-height: 40px } .icon svg.lucide { width: max(20px, calc(var(--u) * 1.6)); height: auto } .icon:hover:not(:disabled) { background: #ffffff1c; color: var(--ink) }
@@ -178,14 +181,13 @@ dialog[open] { animation: pop .25s } @keyframes pop { from { opacity: 0; transfo
 .party-text p { font: 400 min(4vw, 8vh) / 1.2 'Titan One'; color: var(--accent); margin: 3vh 0 4vh; text-wrap: balance }
 .party-card { position: relative; height: min(72vh, 44vw); max-width: 48vh; rotate: 4deg; animation: cardin .8s .3s cubic-bezier(.2, 1.4, .4, 1) backwards } @keyframes cardin { from { transform: translateX(60vw) rotate(40deg) } }
 
-@media (max-width: 900px), (max-aspect-ratio: 1.15) {
-  .editor-grid { grid-template-columns: minmax(0, 1fr) } .editor aside { display: none }
+@media (max-aspect-ratio: 1.15) {
   .play { height: auto; min-height: 100dvh; grid-template: "stage" 60dvh "bar" auto "numbers" auto "side" auto / minmax(0, 1fr); row-gap: 12px; padding: 0 14px 18px; --u: min(1.75vw, 1.3vh); overflow: visible }
   .globe { bottom: auto; height: 60dvh } .garland i:nth-of-type(3n + 2) { display: none } .side, .numbers { padding: 0 } .controls { margin: 0 -14px; padding: 10px 14px }
   .numbers { gap: 10px } .call { font-size: 15px; min-height: 64px } .call strong { font-size: 48px } .board { padding: 8px; grid-template-columns: 1fr; gap: 3px } .board-col { grid-template: 34px / 1.3fr repeat(15, 1fr); gap: 2px } .board-col span { font-size: clamp(11px, 1.7vw, 20px) } .board-col b { font-size: 18px }
   .counter, .tray-label, .prizes li { font-size: 14px } .prizes small { font-size: 12px } .title img { max-height: 200px } .title h1 { font-size: 28px }
   .prizes { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)) } .prizes li { padding: 8px; gap: 8px } .prizes .pattern { width: 30px; height: 30px }
-  .play > .stage { margin-bottom: 34px } .controls { flex-wrap: wrap } .controls .draw { flex-basis: 100%; min-height: 54px } .controls .btn { flex: 1; min-height: 48px } .icons { width: 100%; justify-content: space-around }
+  .title { overflow: visible } .play > .stage { margin-bottom: 34px } .controls { flex-wrap: wrap } .controls .draw { flex-basis: 100%; min-height: 54px } .controls .btn { flex: 1; min-height: 48px } .icons { width: 100%; justify-content: space-around }
   .party-screen { grid-template-columns: 1fr; align-content: center; justify-items: center; gap: 3vh } .party-text h2 { font-size: 21vw } .party-text p { font-size: 26px; margin: 2vh 0 } .party-card { height: 42vh; width: 31vh }
 }
 @media (max-width: 620px) {
@@ -206,7 +208,7 @@ dialog[open] { animation: pop .25s } @keyframes pop { from { opacity: 0; transfo
 @keyframes p-in { from { transform: translateY(-40vh) rotate(-220deg) scale(.4) } }
 .shuffle { position: relative; width: 170px; height: 150px } .shuffle .ball { --size: 58px; font-size: 26px; position: absolute; left: 56px; top: 46px; animation: shuffle .7s infinite linear } .shuffle .ball > span { text-shadow: none } .shuffle .ball:nth-child(2) { animation-delay: -.14s } .shuffle .ball:nth-child(3) { animation-delay: -.28s } .shuffle .ball:nth-child(4) { animation-delay: -.42s } .shuffle .ball:nth-child(5) { animation-delay: -.56s }
 @keyframes shuffle { from { transform: rotate(0) translate(54px) rotate(0) } to { transform: rotate(1turn) translate(54px) rotate(-1turn) } }
-.p-tools { display: flex; justify-content: center; gap: 8px; min-height: 44px } .p-tools .btn { background: var(--panel) }
+.p-tools { display: flex; justify-content: center; gap: 6px; min-height: 44px } .p-tools .btn { padding-inline: 13px } .p-tools .btn { background: var(--panel) }
 .p-last { display: flex; gap: 6px; overflow-x: auto; min-height: 44px; scrollbar-width: none } .p-last .ball { --size: 40px }
 .p-board { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 6px; display: grid; gap: 3px; font: 400 clamp(11px, 3vw, 15px) / 1 'Titan One' } .p-board div { display: grid; grid-template-columns: 1.2fr repeat(15, 1fr); gap: 2px } .p-board b, .p-board span { display: grid; place-items: center; height: clamp(22px, 3.7dvh, 32px); border-radius: 5px; font-weight: 400; color: #ffffff80; background: #ffffff10 } .p-board b { background: var(--c); color: #fff; font-size: 1.2em } .p-board .on { background: var(--c); color: #fff } .p-board .now { background: #fffaf0; color: #21160f; box-shadow: 0 0 0 2px var(--accent) }
 .p-prizes { list-style: none; padding: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; flex: none } .p-prizes li { flex: none; display: flex; align-items: center; gap: 7px; padding: 5px 10px; border-radius: 9px; background: var(--panel); font-size: 13px } .p-prizes .pattern { width: 22px; height: 22px; gap: 1px } .p-prizes .taken { background: var(--accent); color: var(--accent-ink) } .p-prizes .taken .pattern i { background: #0003 } .p-prizes .taken .pattern .on { background: var(--accent-ink) }
@@ -215,3 +217,23 @@ dialog[open] { animation: pop .25s } @keyframes pop { from { opacity: 0; transfo
 .presenter.waiting { justify-content: center; align-items: center; text-align: center; gap: 16px; padding: 28px } .waiting > svg { width: 64px; height: 64px; color: var(--accent); animation: glow 1.6s infinite } .waiting h1 { font-size: 28px } .waiting p { background: var(--panel); padding: 10px 16px; border-radius: 12px }
 @media (max-height: 700px) { .presenter { gap: 6px } .p-tools { position: absolute; right: 12px; flex-direction: column; top: 116px } .p-tools .btn { font-size: 0; width: 44px; padding: 0 } .p-tools svg { font-size: 16px } .presenter nav .draw { min-height: 60px } }
 @media (max-width: 760px) { .ticket-info .solo { order: -1; background: var(--accent2); color: #fff } .ticket-info .btn.primary { background: #ffffff14; box-shadow: inset 0 0 0 1px #ffffff2e } .check-list { order: -1 } }
+@media (max-width: 900px) { .editor-grid { grid-template-columns: minmax(0, 1fr) } .editor aside { display: none } }
+/* Celular deitado, inclusive espelhado na TV: a mesma tela da TV, reduzida */
+@media (max-height: 540px) and (min-aspect-ratio: 1.15) {
+  .play { min-height: 0 } .garland { transform: scale(.6); transform-origin: 50% 0; left: -34%; right: -34% } .play > .stage { margin-top: 24px } .side, .numbers { padding-top: 34px }
+  .controls { padding-block: 4px } .controls .btn { min-height: 40px; font-size: 13px } .icon { width: 38px } .dialog-in { padding: 16px }
+}
+
+/* Atalhos */
+kbd { display: inline-block; min-width: 1.7em; padding: .1em .45em; border-radius: .4em; font: 700 .72em / 1.5 'Figtree Variable', sans-serif; text-align: center; background: #0004; box-shadow: inset 0 0 0 1px #ffffff40; color: inherit }
+.controls .btn kbd { margin-left: .3em } .icon { align-content: center; gap: 2px } .icon kbd { font-size: 11px; padding: 0 .4em }
+.hotkeys { width: 100%; border-collapse: collapse; margin-bottom: 14px } .hotkeys th { width: 92px; text-align: left; padding: 5px 0 } .hotkeys kbd { font-size: 14px; background: #ffffff1c } .hotkeys tr + tr { border-top: 1px solid #ffffff1c }
+@media (hover: none) and (pointer: coarse) { .controls kbd { display: none } }
+
+/* Formas de ganhar personalizadas */
+.win-item { display: flex; align-items: center; gap: 2px } .win-item .win-option { flex: 1; min-width: 0 } .win-item .tool { min-height: 44px; min-width: 40px; justify-content: center } .add-win { justify-self: start }
+.win-option b { overflow-wrap: anywhere; line-height: 1.2 }
+.shape-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; width: min(320px, 100%, 46dvh); margin: 12px auto; touch-action: none; user-select: none } .shape-grid > * { aspect-ratio: 1; display: grid; place-items: center; border-radius: 10px } .shape-grid b { aspect-ratio: 1.8; background: var(--c); color: #fff; font: 400 20px / 1 'Titan One' }
+.shape-grid button { background: #ffffff14; box-shadow: inset 0 0 0 1.5px #ffffff38 } .shape-grid button[aria-pressed='true'] { background: var(--c); box-shadow: inset 0 0 0 3px #fff } .shape-grid svg { opacity: .6; pointer-events: none }
+.round-head { margin: 14px 0 10px } .round-head b { flex: 1 } .wins.round { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); max-height: 50dvh; overflow-y: auto; padding: 3px } .wins.round .win-option { padding: 9px }
+@media (max-width: 620px) { .wins.round { grid-template-columns: 1fr 1fr } .wins.round .win-option { gap: 8px; font-size: 14px } .wins.round .pattern { width: 34px; height: 34px } }

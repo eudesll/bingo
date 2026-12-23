@@ -1,5 +1,6 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
-import { BALL_COLORS, cardLabel, colorOf, LETTERS, letterOf, lotCode, range, WINS, type Game, type ThemeId, type WinKind } from './bingo'
+import { BALL_COLORS, cardLabel, colorOf, LETTERS, letterOf, lotCode, range, type Game, type ThemeId } from './bingo'
+import type { Pattern } from './patterns'
 
 export function Ball({ n, size, className = '' }: { n: number; size?: string; className?: string }) {
   return (
@@ -77,9 +78,9 @@ export function BingoCard({ game, card, number, marked, win }: {
   )
 }
 
-export function PatternIcon({ kind }: { kind: WinKind }) {
-  const p = WINS[kind].patterns
-  const cells = p[kind === 'diagonal' ? 0 : Math.floor(p.length / 2)]
+/** Miniatura de uma forma; com várias possibilidades, mostra uma do meio. */
+export function PatternIcon({ of }: { of: Pattern }) {
+  const cells = of.patterns[of.patterns.length > 2 ? Math.floor(of.patterns.length / 2) : 0] ?? []
   return <span className="pattern" aria-hidden>{range(25).map(i => <i key={i} className={cells.includes(i) ? 'on' : ''} />)}</span>
 }
 

@@ -1,4 +1,4 @@
-import type { Voice, WinKind } from './bingo'
+import type { Voice } from './bingo'
 
 let ctx: AudioContext | undefined
 let noise: AudioBuffer | undefined
@@ -76,7 +76,7 @@ const clips = new Map<string, Promise<AudioBuffer>>()
 let speaking: AudioBufferSourceNode | undefined
 let turn = 0
 
-function clip(voice: Voice, name: number | WinKind) {
+function clip(voice: Voice, name: number | string) {
   const url = `${import.meta.env.BASE_URL}voz/${voice}/${name}.mp3`
   let p = clips.get(url)
   if (!p) {
@@ -86,8 +86,8 @@ function clip(voice: Voice, name: number | WinKind) {
   }
   return p
 }
-export const prepare = (voice: Voice, name: number | WinKind) => { if (voice) clip(voice, name).catch(() => {}) }
-export async function say(voice: Voice, name: number | WinKind) {
+export const prepare = (voice: Voice, name: number | string) => { if (voice) clip(voice, name).catch(() => {}) }
+export async function say(voice: Voice, name: number | string) {
   if (!voice) return
   hush()
   const mine = turn

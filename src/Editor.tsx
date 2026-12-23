@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, ImagePlus, RefreshCw, Save, Trash2, Volume2 } from 'lucide-react'
-import { lotCode, makeCards, MAX_CARDS, randomSeed, THEMES, WIN_KINDS, WINS, type Game, type PerPage, type ThemeId, type Voice } from './bingo'
+import { ArrowLeft, ImagePlus, Pencil, Plus, RefreshCw, Save, Trash2, Volume2 } from 'lucide-react'
+import { lotCode, makeCards, MAX_CARDS, randomSeed, THEMES, type Game, type PerPage, type ThemeId, type Voice } from './bingo'
+import { allWins, MAX_CUSTOM, winOf, type CustomWin } from './patterns'
+import { ShapeDialog } from './WinShapes'
 import { hush, say } from './audio'
 import { Garland, Scenery } from './Scenery'
 import { readImage } from './store'
@@ -37,6 +39,7 @@ export function Editor({ initial, isNew, onTheme, onSave, notify }: { initial: G
   const [count, setCount] = useState(String(initial.cardCount))
   const [error, setError] = useState('')
   const [ask, setAsk] = useState<Ask>()
+  const [shape, setShape] = useState<CustomWin>()
   const name = useRef<HTMLInputElement>(null)
   const start = useRef(initial)
   const dirty = g !== start.current
@@ -98,14 +101,22 @@ export function Editor({ initial, isNew, onTheme, onSave, notify }: { initial: G
 
           <section className="panel">
             <h2>Formas de ganhar</h2>
+            <p className="note">Marque as que valem na primeira rodada. As outras ficam disponíveis ao começar uma nova rodada.</p>
             <div className="wins">
-              {WIN_KINDS.map(k => (
-                <label key={k} className="win-option">
-                  <input type="checkbox" checked={g.wins.includes(k)} onChange={e => set({ wins: WIN_KINDS.filter(x => x === k ? e.target.checked : g.wins.includes(x)) })} />
-                  <PatternIcon kind={k} /><span><b>{WINS[k].label}</b><small>{WINS[k].hint}</small></span>
-                </label>
-              ))}
+              {allWins(g).map(k => {
+                const own = g.customWins.find(c => c.id === k), w = winOf(g, k)
+                return (
+                  <div key={k} className="win-item">
+                    <label className="win-option">
+                      <input type="checkbox" checked={g.wins.includes(k)} onChange={e => set({ wins: allWins(g).filter(x => x === k ? e.target.checked : g.wins.includes(x)) })} />
+                      <PatternIcon of={w} /><span><b>{w.label}</b><small>{w.hint}</small></span>
+                    </label>
+                    {own && <button type="button" className="tool" aria-label={`Editar a forma ${own.name}`} onClick={() => setShape(own)}><Pencil /></button>}
+                  </div>
+                )
+              })}
             </div>
+            <button type="button" className="btn ghost add-win" disabled={g.customWins.length >= MAX_CUSTOM} onClick={() => setShape({ id: `c-${crypto.randomUUID().slice(0, 8)}`, name: '', cells: [] })}><Plus /> Criar forma de ganhar</button>
             {!g.wins.length && <small className="error">Ative pelo menos uma forma de ganhar.</small>}
           </section>
 
@@ -157,6 +168,19 @@ export function Editor({ initial, isNew, onTheme, onSave, notify }: { initial: G
         </form>
         <aside><div className="sample"><BingoCard game={g} card={sample} number={1} /></div><p className="note">Prévia da cartela 001</p></aside>
       </div>
+      {shape && (
+        <ShapeDialog shape={shape} isNew={!g.customWins.some(c => c.id === shape.id)} onClose={() => setShape(undefined)}
+          onSave={c => {
+            const known = g.customWins.some(x => x.id === c.id)
+            // Mudar o desenho invalida prêmios já dados por ele.
+            const moved = known && g.customWins.find(x => x.id === c.id)!.cells.join() !== c.cells.join()
+            set({
+              customWins: known ? g.customWins.map(x => (x.id === c.id ? c : x)) : [...g.customWins, c],
+              wins: known ? g.wins : [...g.wins, c.id], winners: moved ? g.winners.filter(w => w.kind !== c.id) : g.winners,
+            })
+          }}
+          onRemove={() => set({ customWins: g.customWins.filter(c => c.id !== shape.id), wins: g.wins.filter(k => k !== shape.id), winners: g.winners.filter(w => w.kind !== shape.id) })} />
+      )}
       {ask && <Confirm ask={ask} onClose={() => setAsk(undefined)} />}
     </main>
   )

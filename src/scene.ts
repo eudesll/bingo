@@ -240,6 +240,19 @@ export class GlobeScene {
     return true
   }
 
+  /** A última bola volta ao globo e a fila mostra as anteriores. */
+  undo(n: number, drawn: number[]) {
+    this.heroAnim = undefined
+    this.hero.visible = this.halo.visible = false
+    for (const b of this.tray) this.discard(b.mesh)
+    this.tray = []
+    this.restore(drawn)
+    const ball = this.balls[n - 1]
+    ball.inside = ball.mesh.visible = true
+    ball.p.set(0, R - r * 1.5, 0)
+    ball.v.set((Math.random() - 0.5) * 3, -1, (Math.random() - 0.5) * 3)
+  }
+
   private slot(i: number) { return this.railLength - TRAY_R * 1.15 - i * TRAY_R * 2.04 }
   private leave(b: TrayBall) { b.mode = 'exit'; b.t = 0; b.s0 = b.s || b.s1 }
   private trayBall(n: number): TrayBall {

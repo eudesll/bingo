@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import confetti from 'canvas-confetti'
-import { ArrowLeft, Dices, Maximize2, Pause, Play as PlayIcon, Repeat, RotateCcw, Search, Smartphone, Tv, Volume2, VolumeX } from 'lucide-react'
-import { BALL_COLORS, columnOf, drawNext, LETTERS, range, TOTAL, WINS, type Game, type ThemeId } from './bingo'
+import { ArrowLeft, Dices, Maximize2, Pause, Play as PlayIcon, Repeat, RotateCcw, Search, Smartphone, Tv, Undo2, Volume2, VolumeX } from 'lucide-react'
+import { BALL_COLORS, columnOf, drawNext, LETTERS, range, TOTAL, undoLast, type Game, type ThemeId } from './bingo'
 import { hush, playRattle, playReveal, prepare, say, unlock } from './audio'
 import { celebrate, Check, Party } from './Check'
-import { toState, validateAward, winnersOf, type Command, type MatchState } from './match'
+import { winOf } from './patterns'
+import { NewRound } from './WinShapes'
+import { nextRound, toState, validateAward, winnersOf, type Command, type MatchState } from './match'
 import { join, type Link } from './remote'
 import { Ball, Confirm, PatternIcon, useWakeLock, type Ask } from './ui'
 
@@ -16,6 +18,7 @@ function Presenter({ state, send, link, cardImage, onTakeOver }: {
   const [checking, setChecking] = useState(false)
   const [ask, setAsk] = useState<Ask>()
   const [big, setBig] = useState(false)
+  const [round, setRound] = useState(false)
   useWakeLock()
   const shown = hidden ? game.drawn.slice(0, -hidden) : game.drawn
   const current = shown.at(-1)
@@ -30,10 +33,7 @@ function Presenter({ state, send, link, cardImage, onTakeOver }: {
         <a className="icon" href="#/" aria-label="Sair"><ArrowLeft /></a>
         <h1>{game.name}</h1>
         <button className="icon" aria-label="Voz" aria-pressed={!!game.voice} disabled={off} onClick={() => send({ t: 'voice', on: !game.voice })}>{game.voice ? <Volume2 /> : <VolumeX />}</button>
-        <button className="icon" aria-label="Nova rodada" disabled={off || !game.drawn.length || busy} onClick={() => setAsk({
-          title: 'Começar nova rodada?', yes: 'Nova rodada', run: () => send({ t: 'restart' }),
-          text: 'Todas as bolas voltam para o globo e os ganhadores desta rodada são apagados. As cartelas continuam valendo.',
-        })}><RotateCcw /></button>
+        <button className="icon" aria-label="Nova rodada" disabled={off || busy} onClick={() => { if (auto) send({ t: 'auto', on: false }); setRound(true) }}><RotateCcw /></button>
       </header>
       {off ? (
         <div className="link lost" role="status"><span><b>Sem contato com a TV.</b> Tentando de novo…</span>
@@ -53,6 +53,11 @@ function Presenter({ state, send, link, cardImage, onTakeOver }: {
         <div className="p-tools">
           <button className="btn ghost" disabled={off || !game.voice} onClick={() => send({ t: 'repeat' })}><Repeat /> Repetir</button>
           <button className="btn ghost" onClick={() => setBig(true)}><Maximize2 /> Mostrar</button>
+          <button className="btn ghost" disabled={off || busy || !!party} onClick={() => {
+            if (auto) send({ t: 'auto', on: false })
+            setAsk({ title: `Desfazer ${LETTERS[columnOf(current)]} ${current}?`, yes: 'Desfazer bola', run: () => send({ t: 'undo' }),
+              text: `A bola volta para o globo e pode sair de novo.${undoLast(game).winners.length < game.winners.length ? ' O prêmio que ela completou também será retirado.' : ''}` })
+          }}><Undo2 /> Desfazer</button>
         </div>
       ) : <div className="p-tools" />}
 
@@ -67,7 +72,7 @@ function Presenter({ state, send, link, cardImage, onTakeOver }: {
       </div>
       <ul className="p-prizes" aria-label="Formas de ganhar">{game.wins.map(k => {
         const who = winnersOf(game, k)
-        return <li key={k} className={who ? 'taken' : ''}><PatternIcon kind={k} /><span>{WINS[k].label}{who && <b> {who}</b>}</span></li>
+        return <li key={k} className={who ? 'taken' : ''}><PatternIcon of={winOf(game, k)} /><span>{winOf(game, k).label}{who && <b> {who}</b>}</span></li>
       })}</ul>
 
       <nav>
@@ -80,6 +85,7 @@ function Presenter({ state, send, link, cardImage, onTakeOver }: {
       {big && current && <button className="p-big" autoFocus aria-label="Fechar" onClick={() => setBig(false)}><Ball key={current} n={current} size="min(94vw, 94dvh)" /></button>}
       {checking && <Check game={view} onClose={() => setChecking(false)} onAward={(card, s) => { if (!off) { send({ t: 'award', card, kind: s.kind }); setChecking(false) } }} />}
       {party && !link && <Party game={{ ...game, cardImage }} winner={party} onClose={() => send({ t: 'resume' })} />}
+      {round && <NewRound game={game} onClose={() => setRound(false)} onStart={wins => send({ t: 'restart', wins })} />}
       {ask && <Confirm ask={ask} onClose={() => setAsk(undefined)} />}
     </main>
   )
@@ -123,7 +129,8 @@ export function LocalPresenter({ game, onChange }: { game: Game; onChange: (g: G
     else if (c.t === 'repeat') { const n = g.drawn.at(-1); if (n && !lock.current) void say(g.voice, n) }
     else if (c.t === 'voice') { if (!c.on) { hush(); lastVoice.current = g.voice || lastVoice.current } change({ voice: c.on ? lastVoice.current : '' }) }
     else if (c.t === 'resume') setM(x => ({ ...x, party: undefined }))
-    else if (c.t === 'restart') { stop(); lock.current = false; setM({ hidden: 0, busy: false, auto: false }); change({ drawn: [], winners: [] }) }
+    else if (c.t === 'restart') { stop(); lock.current = false; setM({ hidden: 0, busy: false, auto: false }); change(nextRound(g, c.wins)) }
+    else if (c.t === 'undo') { if (!lock.current && g.drawn.length) { stop(); setM(x => ({ ...x, auto: false })); change(undoLast(g)) } }
     else {
       const winner = lock.current ? undefined : validateAward(g, c.card, c.kind, g.drawn)
       if (!winner) return

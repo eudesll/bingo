@@ -14,7 +14,11 @@ export default defineConfig({
       manifest: {
         name: 'Bingo da Família', short_name: 'Bingo', lang: 'pt-BR',
         theme_color: '#07241c', background_color: '#07241c', display: 'standalone',
-        icons: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml' }],
+        icons: [
+          { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml' },
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
+        ],
       },
     }),
   ],

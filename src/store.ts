@@ -1,11 +1,16 @@
 import { createStore, del, entries, set } from 'idb-keyval'
 import { DEFAULT_GAME, normalizeGame, type Game } from './bingo'
+import { WIN_KINDS } from './patterns'
 
 const db = createStore('bingo-familia', 'jogos')
 
 export async function loadGames(): Promise<Game[]> {
   const all = await entries<string, Game>(db)
-  return all.map(([, g]) => normalizeGame(g)).filter(g => g !== undefined).sort((a, b) => b.updatedAt - a.updatedAt)
+  return all.map(([, g]) => {
+    // Quem abriu o site antes das formas personalizadas recebe as do jogo padrão.
+    const old = g.id === DEFAULT_GAME.id && !('customWins' in g)
+    return normalizeGame(old ? { ...(g as Game), customWins: DEFAULT_GAME.customWins, wins: !(g as Game).drawn.length && WIN_KINDS.every(k => (g as Game).wins.includes(k)) ? DEFAULT_GAME.wins : (g as Game).wins } : g)
+  }).filter(g => g !== undefined).sort((a, b) => b.updatedAt - a.updatedAt)
 }
 const asDataUrl = (blob: Blob) => new Promise<string>((ok, no) => {
   const r = new FileReader()
