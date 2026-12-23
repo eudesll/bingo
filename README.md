@@ -20,6 +20,8 @@ Bingo de 75 bolas para abrir na TV: cadastro de jogos, cartelas para imprimir em
 
 O **Jingle Bingo dos Milfont** já vem pronto, com as mesmas 30 cartelas em qualquer computador. Ele não precisa ser exportado, a menos que você o edite.
 
+Clicar na **manivela** do globo faz ele girar rápido e embaralhar as bolas, sem sortear.
+
 ## Formas de ganhar
 
 Além de linha, coluna, diagonal, quatro cantos e cartela cheia, dá para desenhar outras no editor: escolha as casas e dê um nome. A posição é fixa, ou seja, vale exatamente o desenho marcado.

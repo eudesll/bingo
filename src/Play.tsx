@@ -15,6 +15,7 @@ import { controlUrl, host, newToken } from './remote'
 import { Garland } from './Scenery'
 
 const MIX = 1900, FLIGHT = 850, SHOW = 2700, ROLL = 1750
+const CRANK = 2.2 // segundos de giro a cada clique na manivela
 const TOKEN_KEY = 'bingo-controle' // por aba: recarregar a página da TV mantém o celular conectado
 
 export function Play({ game, onChange }: { game: Game; onChange: (g: Game) => void }) {
@@ -173,6 +174,11 @@ export function Play({ game, onChange }: { game: Game; onChange: (g: Game) => vo
     setAsk({ title: `Desfazer ${letterOf(n)} ${n}?`, yes: 'Desfazer bola', run: undo,
       text: `A bola volta para o globo e pode sair de novo.${lost ? ' O prêmio que ela completou também será retirado.' : ''}` })
   }
+  /** Só diversão: embaralha as bolas à vista de todos, sem sortear. */
+  const crank = () => {
+    if (lock.current || !scene.current?.crank(CRANK)) return
+    if (live.current.sound) playRattle(CRANK)
+  }
   const repeat = () => { const n = live.current.drawn.at(-1); if (n && !lock.current) void say(live.current.voice, n) }
   const openPair = () => { unlock(); if (!token) setToken(newToken()); setPairing(true) }
 
@@ -217,7 +223,9 @@ export function Play({ game, onChange }: { game: Game; onChange: (g: Game) => vo
 
   return (
     <main className={`play ${phones ? 'remote' : ''}`}>
-      <div className="globe"><canvas ref={canvas} aria-hidden /></div>
+      <div className="globe"><canvas ref={canvas} aria-hidden
+        onPointerMove={e => { e.currentTarget.style.cursor = scene.current?.overCrank(e.clientX, e.clientY) ? 'pointer' : '' }}
+        onClick={e => { if (scene.current?.overCrank(e.clientX, e.clientY)) crank() }} /></div>
       <Garland theme={game.theme} flash={shown.length} color={current ? colorOf(current) : undefined} party={!!party} />
 
       <section className="side">
@@ -226,7 +234,7 @@ export function Play({ game, onChange }: { game: Game; onChange: (g: Game) => vo
           {game.wins.map(k => {
             const w = game.winners.filter(x => x.kind === k)
             return <li key={k} className={w.length ? 'taken' : ''}><PatternIcon of={winOf(game, k)} /><span><b>{winOf(game, k).label}</b>
-              {(w.length > 0 || game.wins.length <= 5) && <small>{w.length ? `Cartela ${w.map(x => cardLabel(x.card)).join(', ')}` : 'Valendo'}</small>}</span></li>
+              {w.length > 0 && <small>Cartela {w.map(x => cardLabel(x.card)).join(', ')}</small>}</span></li>
           })}
         </ul>
       </section>
@@ -261,12 +269,12 @@ export function Play({ game, onChange }: { game: Game; onChange: (g: Game) => vo
           <button className={`btn ghost ${auto ? 'active' : ''}`} onClick={() => setAuto(v => !v)} disabled={done} aria-pressed={auto}>{auto ? <Pause /> : <PlayIcon />} {auto ? 'Pausar' : 'Automático'}<Key k="A" /></button>
           <button className="btn gold" onClick={openCheck} disabled={busy}><Search /> Conferir cartela<Key k="C" /></button>
           <span className="icons">
-            <button className="icon" title="Desfazer última bola" aria-label="Desfazer última bola" disabled={busy || !game.drawn.length} onClick={askUndo}><Undo2 /><Key k="Z" /></button>
-            <button className="icon" title="Nova rodada" aria-label="Nova rodada" disabled={busy} onClick={() => setRound(true)}><RotateCcw /><Key k="N" /></button>
-            <button className="icon" title="Voz" aria-label="Voz" aria-pressed={!!game.voice} onClick={() => toggleVoice(!game.voice)}>{game.voice ? <Volume2 /> : <VolumeX />}<Key k="V" /></button>
-            <button className="icon" title="Controle pelo celular" aria-label="Controle pelo celular" onClick={openPair}><Smartphone /><Key k="M" /></button>
-            <button className="icon" title="Tela cheia" aria-label="Tela cheia" onClick={toggleFull}>{full ? <Minimize /> : <Maximize />}<Key k="F" /></button>
-            <button className="icon" title="Atalhos do teclado" aria-label="Atalhos do teclado" onClick={() => setHelp(true)}><CircleHelp /><Key k="?" /></button>
+            <button className="icon" title="Desfazer última bola (Z)" aria-label="Desfazer última bola" disabled={busy || !game.drawn.length} onClick={askUndo}><Undo2 /></button>
+            <button className="icon" title="Nova rodada (N)" aria-label="Nova rodada" disabled={busy} onClick={() => setRound(true)}><RotateCcw /></button>
+            <button className="icon" title="Voz (V)" aria-label="Voz" aria-pressed={!!game.voice} onClick={() => toggleVoice(!game.voice)}>{game.voice ? <Volume2 /> : <VolumeX />}</button>
+            <button className="icon" title="Controle pelo celular (M)" aria-label="Controle pelo celular" onClick={openPair}><Smartphone /></button>
+            <button className="icon" title="Tela cheia (F)" aria-label="Tela cheia" onClick={toggleFull}>{full ? <Minimize /> : <Maximize />}</button>
+            <button className="icon" title="Atalhos do teclado (?)" aria-label="Atalhos do teclado" onClick={() => setHelp(true)}><CircleHelp /></button>
             <a className="icon" title="Sair do jogo" aria-label="Sair do jogo" href="#/" onClick={() => { if (document.fullscreenElement) void document.exitFullscreen() }}><ArrowLeft /></a>
           </span>
         </nav>

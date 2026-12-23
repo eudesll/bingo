@@ -59,6 +59,11 @@ export class GlobeScene {
   private spin = 0.35
   private targetSpin = 0.35
   private mixing = false
+  /** Segundos que faltam do giro dado pela manivela. */
+  private stir = 0
+  /** Região por onde a manivela passa: um alvo fixo e folgado, mesmo com ela girando. */
+  private crankArea = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(new THREE.CylinderGeometry(0.95, 0.95, 0.6, 24).rotateZ(Math.PI / 2).translate(R + 0.58, 0, 0))
+  private ray = new THREE.Raycaster()
   private raf = 0
   private last = 0
   private acc = 0
@@ -198,9 +203,24 @@ export class GlobeScene {
     this.targetSpin = 7
   }
 
+  /** O ponto da tela está sobre a manivela? */
+  overCrank(x: number, y: number) {
+    const box = this.canvas.getBoundingClientRect()
+    this.ray.setFromCamera(new THREE.Vector2(((x - box.left) / box.width) * 2 - 1, 1 - ((y - box.top) / box.height) * 2), this.camera)
+    return this.ray.intersectObject(this.crankArea).length > 0
+  }
+
+  /** Gira o globo por alguns segundos e embaralha as bolas. Não interfere no sorteio. */
+  crank(seconds: number) {
+    if (this.mixing || this.stir > 0) return false
+    this.stir = seconds
+    return true
+  }
+
   /** Solta a bola `n` do globo em direção ao público. */
   release(n: number) {
     this.mixing = false
+    this.stir = 0
     this.targetSpin = 0.35
     const ball = this.balls[n - 1]
     ball.inside = false
@@ -311,6 +331,7 @@ export class GlobeScene {
 
   reset() {
     this.mixing = false
+    this.stir = 0
     this.targetSpin = 0.35
     this.heroAnim = undefined
     this.hero.visible = this.halo.visible = false
@@ -363,14 +384,15 @@ export class GlobeScene {
   }
 
   private physics() {
-    this.spin += (this.targetSpin - this.spin) * 0.012
+    const mixing = this.mixing || this.stir > 0
+    this.spin += ((this.stir > 0 ? 10 : this.targetSpin) - this.spin) * 0.012
     this.cage.rotation.x += this.spin * STEP
     const active = this.balls.filter(b => b.inside)
     const d = new THREE.Vector3()
     for (const b of active) {
       b.v.y -= GRAVITY * STEP
       // Sopro de ar: empurra as bolas de baixo para cima enquanto mistura.
-      if (this.mixing && b.p.y < -0.5 && Math.random() < 0.05) {
+      if (mixing && b.p.y < -0.5 && Math.random() < 0.05) {
         b.v.y += 4 + Math.random() * 5
         b.v.x += (Math.random() - 0.5) * 5
         b.v.z += (Math.random() - 0.5) * 5
@@ -417,6 +439,7 @@ export class GlobeScene {
     this.raf = requestAnimationFrame(this.frame)
     const dt = Math.min(0.25, (now - (this.last || now)) / 1000)
     this.last = now
+    this.stir = Math.max(0, this.stir - dt)
     this.acc = Math.min(this.acc + dt, STEP * 5)
     while (this.acc >= STEP) { this.physics(); this.acc -= STEP }
     for (const b of this.balls) if (b.inside) b.mesh.position.copy(b.p)
@@ -454,6 +477,8 @@ export class GlobeScene {
       m.map?.dispose()
       m.dispose()
     })
+    this.crankArea.geometry.dispose()
+    this.crankArea.material.dispose()
     this.env.dispose()
     this.renderer.dispose()
   }
