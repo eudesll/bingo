@@ -1,12 +1,35 @@
 import { createStore, del, entries, set } from 'idb-keyval'
-import { normalizeGame, type Game } from './bingo'
+import { DEFAULT_GAME, normalizeGame, type Game } from './bingo'
 
 const db = createStore('bingo-familia', 'jogos')
 
 export async function loadGames(): Promise<Game[]> {
   const all = await entries<string, Game>(db)
-  return all.map(([, g]) => g).sort((a, b) => b.updatedAt - a.updatedAt)
+  return all.map(([, g]) => normalizeGame(g)).filter(g => g !== undefined).sort((a, b) => b.updatedAt - a.updatedAt)
 }
+const asDataUrl = (blob: Blob) => new Promise<string>((ok, no) => {
+  const r = new FileReader()
+  r.onload = () => ok(r.result as string); r.onerror = () => no(r.error)
+  r.readAsDataURL(blob)
+})
+export async function buildDefaultGame(): Promise<Game> {
+  const [titleImage, cardImage] = await Promise.all(['jogo', 'cartela'].map(async name => {
+    const res = await fetch(`${import.meta.env.BASE_URL}padrao/${name}.webp`)
+    if (!res.ok) throw new Error(`imagem ${name}: ${res.status}`)
+    return asDataUrl(await res.blob())
+  }))
+  return { ...DEFAULT_GAME, titleImage, cardImage, updatedAt: Date.now() }
+}
+/** Acrescenta o jogo padrão uma única vez; se for excluído, não volta sozinho. */
+export async function firstVisitGame(existing: Game[]): Promise<Game | undefined> {
+  const flag = 'bingo-jogo-padrao'
+  if (localStorage.getItem(flag) || existing.some(g => g.id === DEFAULT_GAME.id)) return
+  const game = await buildDefaultGame()
+  await putGame(game)
+  localStorage.setItem(flag, '1')
+  return game
+}
+
 export const putGame = (g: Game) => set(g.id, g, db)
 export const removeGame = (id: string) => del(id, db)
 

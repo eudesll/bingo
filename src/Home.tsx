@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react'
-import { Copy, Download, Pencil, Play, Plus, Printer, Trash2, Upload } from 'lucide-react'
-import { randomSeed, range, type Game } from './bingo'
-import { exportGames, readImport } from './store'
-import { Confirm, Lights, type Ask } from './ui'
+import { Copy, Download, Pencil, Play, Plus, Printer, RotateCcw, Trash2, Upload } from 'lucide-react'
+import { DEFAULT_GAME, randomSeed, range, type Game } from './bingo'
+import { buildDefaultGame, exportGames, readImport } from './store'
+import { Confirm, type Ask } from './ui'
+import { Garland, Scenery } from './Scenery'
 
 export function Home({ games, onSave, onRemove, notify }: {
   games: Game[]; onSave: (g: Game) => void; onRemove: (g: Game) => void; notify: (t: string) => void
@@ -26,7 +27,7 @@ export function Home({ games, onSave, onRemove, notify }: {
 
   return (
     <main className="home">
-      <Lights />
+      <Garland theme={games[0]?.theme ?? 'natal'} />
       <header className="hero">
         <h1 aria-label="Bingo">{range(5).map(i => (
           <span key={i} className="hero-ball" style={{ animationDelay: `${i * 0.09}s` }} aria-hidden>
@@ -46,6 +47,7 @@ export function Home({ games, onSave, onRemove, notify }: {
           {games.map(g => (
             <article key={g.id} className="ticket" data-theme={g.theme}>
               <a className="ticket-art" href={`#/jogar/${g.id}`} aria-label={`Jogar ${g.name}`}>
+                <Scenery theme={g.theme} mini />
                 {g.titleImage ? <img src={g.titleImage} alt="" /> : <h2>{g.name}</h2>}
               </a>
               <div className="ticket-info">
@@ -68,6 +70,10 @@ export function Home({ games, onSave, onRemove, notify }: {
             </article>
           ))}
         </section>
+      )}
+      {!games.some(g => g.id === DEFAULT_GAME.id) && (
+        <div className="row center"><button className="tool" onClick={() => buildDefaultGame().then(onSave, () => notify('Não consegui carregar o jogo. Confira a internet.'))}>
+          <RotateCcw /> Restaurar “{DEFAULT_GAME.name}”</button></div>
       )}
       <p className="note">Os jogos ficam salvos só neste navegador. Para usar em outro computador, exporte aqui e importe lá: as cartelas continuam as mesmas.</p>
       {ask && <Confirm ask={ask} onClose={() => setAsk(undefined)} />}

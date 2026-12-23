@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkWin, drawNext, makeCards, newGame, normalizeGame, WIN_KINDS, WINS } from './bingo'
+import { checkWin, DEFAULT_GAME, drawNext, makeCards, newGame, normalizeGame, WIN_KINDS, WINS } from './bingo'
 
 describe('cartelas', () => {
   const cards = makeCards(12345, 500)
@@ -75,7 +75,16 @@ it('sorteia as 75 bolas sem repetir', () => {
   expect([...drawn].sort((a, b) => a - b)).toEqual(Array.from({ length: 75 }, (_, i) => i + 1))
 })
 
+it('jogo padrão mantém as 30 cartelas de sempre', () => {
+  expect(DEFAULT_GAME.cardCount).toBe(30)
+  expect(makeCards(DEFAULT_GAME.seed, 30).map(c => c[0]).join()).toMatchInlineSnapshot(`"11,8,2,9,15,3,14,13,5,14,8,14,14,10,8,10,9,3,9,5,14,4,5,7,2,9,11,5,3,4"`)
+})
+
 describe('importação', () => {
+  it('converte a voz das versões antigas', () => {
+    expect(normalizeGame({ name: 'x', seed: 1, voice: true })!.voice).toBe('dora')
+    expect(normalizeGame({ name: 'x', seed: 1, voice: false })!.voice).toBe('')
+  })
   it('preserva um jogo exportado', () => {
     const g = { ...newGame(), name: 'Natal', drawn: [3, 70], winners: [{ card: 2, kind: 'linha' as const, ball: 9 }] }
     expect({ ...normalizeGame(JSON.parse(JSON.stringify(g))), updatedAt: 0 }).toEqual({ ...g, updatedAt: 0 })

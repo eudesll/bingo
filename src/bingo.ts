@@ -5,6 +5,7 @@ export const MAX_CARDS = 500
 
 export type WinKind = 'linha' | 'coluna' | 'diagonal' | 'cantos' | 'cheia'
 export type PerPage = 1 | 2 | 4 | 6
+export type Voice = 'dora' | 'alex' | ''
 export type ThemeId = 'natal' | 'arraial' | 'tropical' | 'carnaval' | 'classico'
 
 export interface Winner { card: number; kind: WinKind; ball: number }
@@ -20,7 +21,7 @@ export interface Game {
   perPage: PerPage
   freeCenter: boolean
   wins: WinKind[]
-  voice: boolean
+  voice: Voice
   sound: boolean
   autoSeconds: number
   drawn: number[]
@@ -114,9 +115,14 @@ export function drawNext(drawn: number[]): number | undefined {
 export function newGame(): Game {
   return {
     id: crypto.randomUUID(), name: '', theme: 'natal', seed: randomSeed(), cardCount: 40, perPage: 4,
-    freeCenter: true, wins: [...WIN_KINDS], voice: true, sound: true, autoSeconds: 6,
+    freeCenter: true, wins: [...WIN_KINDS], voice: 'dora', sound: true, autoSeconds: 6,
     drawn: [], winners: [], updatedAt: Date.now(),
   }
+}
+
+/** Jogo que já vem no site. Id e semente fixos: as cartelas são iguais em qualquer computador. */
+export const DEFAULT_GAME: Game = {
+  ...newGame(), id: 'jingle-bingo-milfont', name: 'Jingle Bingo dos Milfont', theme: 'natal', seed: 20261225, cardCount: 30,
 }
 
 export const THEMES: Record<ThemeId, string> = {
@@ -150,7 +156,8 @@ export function normalizeGame(raw: unknown): Game | undefined {
     seed: g.seed >>> 0, cardCount,
     perPage: ([1, 2, 4, 6] as unknown[]).includes(g.perPage) ? (g.perPage as PerPage) : 4,
     freeCenter: g.freeCenter !== false, wins: wins.length ? wins : base.wins,
-    voice: g.voice !== false, sound: g.sound !== false,
-    autoSeconds: clamp(g.autoSeconds, 3, 30, 6), drawn, winners, updatedAt: Date.now(),
+    // Versões antigas guardavam apenas ligado/desligado.
+    voice: g.voice === 'alex' ? 'alex' : g.voice === '' || g.voice === false ? '' : 'dora', sound: g.sound !== false,
+    autoSeconds: clamp(g.autoSeconds, 3, 30, 6), drawn, winners, updatedAt: typeof g.updatedAt === 'number' ? g.updatedAt : Date.now(),
   }
 }

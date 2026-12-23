@@ -2,14 +2,17 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEven
 import confetti from 'canvas-confetti'
 import { ArrowLeft, Dices, Maximize, Minimize, Pause, Play as PlayIcon, RotateCcw, Search, Volume2, VolumeX, X } from 'lucide-react'
 import { BALL_COLORS, cardLabel, checkWin, colorOf, drawNext, letterOf, LETTERS, lotCode, makeCards, range, TOTAL, WINS, type Game, type Winner, type WinStatus } from './bingo'
-import { hush, playRattle, playReveal, playWin, say, sayBall } from './audio'
+import { hush, playClack, playRattle, playReveal, playRoll, playWin, prepare, say } from './audio'
 import { GlobeScene } from './scene'
-import { Ball, BingoCard, Confirm, Dialog, Lights, PatternIcon, type Ask } from './ui'
+import { Ball, BingoCard, Confirm, Dialog, PatternIcon, type Ask } from './ui'
+import { Garland } from './Scenery'
 
-const MIX = 1900, FLIGHT = 850, SHOW = 2600
+const MIX = 1900, FLIGHT = 850, SHOW = 2700, ROLL = 1750
 
 export function Play({ game, onChange }: { game: Game; onChange: (g: Game) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null)
+  const stage = useRef<HTMLElement>(null)
+  const lastVoice = useRef(game.voice || 'dora' as const)
   const scene = useRef<GlobeScene>(undefined)
   const live = useRef(game)
   live.current = game
@@ -39,9 +42,10 @@ export function Play({ game, onChange }: { game: Game; onChange: (g: Game) => vo
       try {
         const css = getComputedStyle(document.documentElement)
         const g = live.current
-        scene.current = new GlobeScene(canvas.current!, css.getPropertyValue('--metal').trim(), css.getPropertyValue('--glow').trim(), g.drawn)
-        const last = g.drawn.at(-1)
-        if (last) scene.current.showSettled(last)
+        const color = (name: string) => css.getPropertyValue(name).trim()
+        scene.current = new GlobeScene(canvas.current!, stage.current!, { metal: color('--metal'), glow: color('--glow'), wood: color('--wood') }, g.drawn,
+          () => { if (live.current.sound) playClack() })
+        scene.current.restore(g.drawn)
       } catch (e) { console.warn('Sem 3D neste navegador', e); setNo3d(true) }
     })
     return () => {
@@ -72,6 +76,9 @@ export function Play({ game, onChange }: { game: Game; onChange: (g: Game) => vo
     }
   }, [])
 
+  const toTray = () => {
+    if (scene.current?.sendToTray() && live.current.sound) later(500, () => playRoll((ROLL - 500) / 1000))
+  }
   const draw = () => {
     const g = live.current
     if (lock.current || paused) return
@@ -83,15 +90,17 @@ export function Play({ game, onChange }: { game: Game; onChange: (g: Game) => vo
     onChange({ ...g, drawn: [...g.drawn, n], updatedAt: Date.now() })
     hush()
     if (g.sound) playRattle(MIX / 1000)
+    prepare(g.voice, n)
+    toTray()
     scene.current?.mix()
     later(MIX, () => scene.current?.release(n))
     later(MIX + FLIGHT, () => {
       setHidden(0)
       if (live.current.sound) playReveal()
-      if (live.current.voice) later(350, () => sayBall(n))
+      later(350, () => void say(live.current.voice, n))
     })
     later(MIX + FLIGHT + 900, () => { lock.current = false; setBusy(false) })
-    later(MIX + FLIGHT + SHOW, () => { if (!lock.current) scene.current?.settle() })
+    later(MIX + FLIGHT + SHOW, () => { if (!lock.current) toTray() })
   }
 
   useEffect(() => { if (done) setAuto(false) }, [done])
@@ -128,7 +137,7 @@ export function Play({ game, onChange }: { game: Game; onChange: (g: Game) => vo
     setAuto(false)
     setParty(winner)
     if (g.sound) playWin()
-    if (g.voice) later(1500, () => say(`Bingo! ${WINS[s.kind].label} para a cartela número ${card}!`))
+    later(1500, () => void say(g.voice, s.kind))
     const colors = [...BALL_COLORS, '#ffd86b', '#ffffff']
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
     if (!calm) for (const i of range(9)) later(i * 420, () => {
@@ -148,36 +157,11 @@ export function Play({ game, onChange }: { game: Game; onChange: (g: Game) => vo
 
   return (
     <main className="play">
-      <Lights flash={shown.length} color={current ? colorOf(current) : undefined} party={!!party} />
-      <section className="stage" aria-label="Globo">
-        <div className="globe"><canvas ref={canvas} aria-hidden /></div>
-        {no3d && <div className="flat">{current ? <Ball key={current} n={current} size="min(34vw, 48vh)" /> : <Ball n={75} size="min(34vw, 48vh)" />}</div>}
-        <div className="call" aria-live="polite" key={current ?? 0}>
-          {current ? <strong style={{ '--c': colorOf(current) } as CSSProperties}><em>{letterOf(current)}</em> {current}</strong>
-            : <span>{busy ? 'Girando o globo…' : 'Tudo pronto para a primeira bola'}</span>}
-        </div>
-      </section>
+      <div className="globe"><canvas ref={canvas} aria-hidden /></div>
+      <Garland theme={game.theme} flash={shown.length} color={current ? colorOf(current) : undefined} party={!!party} />
 
-      <section className="desk">
+      <section className="side">
         <header className="title">{game.titleImage ? <img src={game.titleImage} alt={game.name} /> : <h1>{game.name}</h1>}</header>
-        <div className="board" role="img" aria-label={`Números sorteados: ${shown.join(', ') || 'nenhum'}`}>
-          {LETTERS.map((l, row) => (
-            <div key={l} className="board-row" style={{ '--c': BALL_COLORS[row] } as CSSProperties}>
-              <b>{l}</b>
-              {range(15).map(i => {
-                const n = row * 15 + i + 1
-                return <span key={n} className={`${called.has(n) ? 'on' : ''} ${n === current ? 'now' : ''}`}>{n}</span>
-              })}
-            </div>
-          ))}
-        </div>
-        <div className="status">
-          <div className="last">
-            <span className="label">Últimas bolas</span>
-            <div>{range(5).map(i => { const n = shown.at(-2 - i); return n ? <Ball key={n} n={n} /> : <i key={`v${i}`} className="empty" /> })}</div>
-          </div>
-          <div className="counter"><strong>{shown.length}</strong><span>de {TOTAL}<br />bolas</span></div>
-        </div>
         <ul className="prizes" aria-label="Formas de ganhar">
           {game.wins.map(k => {
             const w = game.winners.filter(x => x.kind === k)
@@ -185,12 +169,38 @@ export function Play({ game, onChange }: { game: Game; onChange: (g: Game) => vo
               <small>{w.length ? `Cartela ${w.map(x => cardLabel(x.card)).join(', ')}` : 'Valendo'}</small></span></li>
           })}
         </ul>
+      </section>
+
+      <section className="stage" ref={stage} aria-label="Globo">
+        {no3d && <div className="flat"><Ball key={current ?? 0} n={current ?? 75} size="min(30vw, 44vh)" /><div>{shown.slice(-7, -1).reverse().map(n => <Ball key={n} n={n} />)}</div></div>}
+      </section>
+      {shown.length > 0 && <span className="tray-label">Últimas bolas</span>}
+
+      <section className="numbers">
+        <div className="call" aria-live="polite" key={current ?? 0}>
+          {current ? <strong style={{ '--c': colorOf(current) } as CSSProperties}><em>{letterOf(current)}</em>{current}</strong>
+            : <span>{busy ? 'Girando o globo…' : 'Tudo pronto para a primeira bola'}</span>}
+        </div>
+        <div className="board" role="img" aria-label={`Números sorteados: ${shown.join(', ') || 'nenhum'}`}>
+          {LETTERS.map((l, col) => (
+            <div key={l} className="board-col" style={{ '--c': BALL_COLORS[col] } as CSSProperties}>
+              <b>{l}</b>
+              {range(15).map(i => {
+                const n = col * 15 + i + 1
+                return <span key={n} className={`${called.has(n) ? 'on' : ''} ${n === current ? 'now' : ''}`}>{n}</span>
+              })}
+            </div>
+          ))}
+        </div>
+        <p className="counter"><b>{shown.length}</b> de {TOTAL} bolas</p>
+      </section>
+
         <nav className="controls" onClick={e => (e.target as HTMLElement).closest('button')?.blur()}>
           <button className="btn primary draw" onClick={draw} disabled={busy || done}><Dices /> {done ? 'Todas as bolas saíram' : 'Sortear bola'}</button>
           <button className={`btn ghost ${auto ? 'active' : ''}`} onClick={() => setAuto(v => !v)} disabled={done} aria-pressed={auto}>{auto ? <Pause /> : <PlayIcon />} {auto ? 'Pausar' : 'Automático'}</button>
           <button className="btn gold" onClick={openCheck} disabled={busy}><Search /> Conferir cartela</button>
           <span className="icons">
-            <button className="icon" title="Voz" aria-label="Voz" aria-pressed={game.voice} onClick={() => { if (game.voice) hush(); onChange({ ...game, voice: !game.voice }) }}>{game.voice ? <Volume2 /> : <VolumeX />}</button>
+            <button className="icon" title="Voz" aria-label="Voz" aria-pressed={!!game.voice} onClick={() => { if (game.voice) { hush(); lastVoice.current = game.voice } onChange({ ...game, voice: game.voice ? '' : lastVoice.current }) }}>{game.voice ? <Volume2 /> : <VolumeX />}</button>
             <button className="icon" title="Nova rodada" aria-label="Nova rodada" disabled={!game.drawn.length} onClick={() => setAsk({
               title: 'Começar nova rodada?', yes: 'Nova rodada', run: restart,
               text: 'Todas as bolas voltam para o globo e os ganhadores desta rodada são apagados. As cartelas continuam valendo.',
@@ -199,7 +209,6 @@ export function Play({ game, onChange }: { game: Game; onChange: (g: Game) => vo
             <a className="icon" title="Sair do jogo" aria-label="Sair do jogo" href="#/" onClick={() => { if (document.fullscreenElement) void document.exitFullscreen() }}><ArrowLeft /></a>
           </span>
         </nav>
-      </section>
 
       {checking && <Check game={game} onAward={award} onClose={() => setChecking(false)} />}
       {ask && <Confirm ask={ask} onClose={() => setAsk(undefined)} />}

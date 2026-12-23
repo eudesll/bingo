@@ -9,24 +9,6 @@ export function Ball({ n, size, className = '' }: { n: number; size?: string; cl
   )
 }
 
-/** Varal de luzes no alto da tela. Acende em sequência quando `flash` muda. */
-export function Lights({ flash = 0, color, party = false }: { flash?: number; color?: string; party?: boolean }) {
-  const count = 27, sag = (x: number) => 14 + 30 * (1 - ((x % 1) * 2 - 1) ** 2)
-  const at = (i: number) => (i + 0.5) / count
-  const spans = 3
-  const path = range(spans).map(s => `${s ? '' : 'M0 14 '}Q${((s + 0.5) / spans) * 1000} 74 ${((s + 1) / spans) * 1000} 14`).join(' ')
-  return (
-    <div className={`lights ${party ? 'party' : ''}`} aria-hidden style={{ '--flash': color } as CSSProperties}>
-      <svg viewBox="0 0 1000 80" preserveAspectRatio="none"><path d={path} /></svg>
-      {range(count).map(i => (
-        <i key={`${i}-${flash}`} className={flash ? 'flash' : ''} style={{
-          left: `${at(i) * 100}%`, top: `${sag(at(i) * spans)}px`, '--b': `var(--bulb${(i + Math.floor(i / 3)) % 3})`, '--i': i,
-        } as CSSProperties} />
-      ))}
-    </div>
-  )
-}
-
 /** Clima do tema: neve, vaga-lumes, bolhas, confete ou poeira dourada. */
 export function Ambience({ theme }: { theme: ThemeId }) {
   const ref = useRef<HTMLCanvasElement>(null)
@@ -71,7 +53,7 @@ export function BingoCard({ game, card, number, marked, win }: {
   game: Pick<Game, 'name' | 'cardImage' | 'freeCenter' | 'seed'>; card: number[]; number: number; marked?: Set<number>; win?: number[]
 }) {
   return (
-    <article className="bcard" aria-label={`Cartela ${number}`}>
+    <article className={`bcard ${game.cardImage ? 'has-image' : ''}`} aria-label={`Cartela ${number}`}>
       <div className="bcard-in">
         <header>
           {game.cardImage ? <img src={game.cardImage} alt={game.name} />

@@ -4,9 +4,10 @@ import '@fontsource/titan-one'
 import '@fontsource-variable/figtree'
 import './styles.css'
 import './print.css'
-import { newGame, type Game } from './bingo'
-import { loadGames, putGame, removeGame } from './store'
+import { newGame, type Game, type ThemeId } from './bingo'
+import { firstVisitGame, loadGames, putGame, removeGame } from './store'
 import { Ambience } from './ui'
+import { Scenery } from './Scenery'
 import { Home } from './Home'
 import { Editor } from './Editor'
 import { PrintView } from './PrintView'
@@ -37,7 +38,10 @@ function App() {
   const failed = () => notify('Não consegui salvar neste navegador. Exporte o jogo para não perder nada.')
 
   useEffect(() => {
-    loadGames().then(setGames, () => { setGames([]); notify('Este navegador bloqueou o armazenamento. Os jogos não serão salvos.') })
+    loadGames().then(async list => {
+      const extra = await firstVisitGame(list).catch(e => { console.warn('Jogo padrão indisponível', e); return undefined })
+      setGames(extra ? [extra, ...list] : list)
+    }).catch( () => { setGames([]); notify('Este navegador bloqueou o armazenamento. Os jogos não serão salvos.') })
     void document.fonts.load('20px "Titan One"')
   }, [])
 
@@ -52,21 +56,24 @@ function App() {
   }
 
   const game = games?.find(g => g.id === id)
-  const theme = game?.theme ?? games?.[0]?.theme ?? 'natal'
-  useEffect(() => { if (page !== 'editar' && page !== 'novo') document.documentElement.dataset.theme = theme }, [theme, page])
+  const [draftTheme, setDraftTheme] = useState<ThemeId>()
+  const editing = page === 'editar' || page === 'novo'
+  const theme = (editing && draftTheme) || game?.theme || (page !== 'novo' && games?.[0]?.theme) || 'natal'
+  useEffect(() => { document.documentElement.dataset.theme = theme }, [theme])
+  useEffect(() => { if (!editing) setDraftTheme(undefined) }, [editing])
   useEffect(() => { document.title = game?.name ? `${game.name} · Bingo` : 'Bingo da Família' }, [game?.name])
 
   let view
   if (!games) view = null
-  else if (page === 'novo') view = <Editor key="novo" initial={newGame()} isNew onSave={save} notify={notify} />
-  else if (game && page === 'editar') view = <Editor key={id} initial={game} onSave={save} notify={notify} />
+  else if (page === 'novo') view = <Editor key="novo" initial={newGame()} isNew onTheme={setDraftTheme} onSave={save} notify={notify} />
+  else if (game && page === 'editar') view = <Editor key={id} initial={game} onTheme={setDraftTheme} onSave={save} notify={notify} />
   else if (game && page === 'imprimir') view = <PrintView game={game} onChange={save} />
   else if (game && page === 'jogar') view = <Play key={id} game={game} onChange={save} />
   else view = <Home games={games} onSave={save} onRemove={remove} notify={notify} />
 
   return (
     <>
-      {page !== 'imprimir' && <Ambience theme={theme} />}
+      {page !== 'imprimir' && <><Scenery theme={theme} /><Ambience theme={theme} /></>}
       {view}
       <div className={`toast ${message ? 'show' : ''}`} role="status">{message}</div>
     </>

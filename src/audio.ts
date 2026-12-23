@@ -1,4 +1,4 @@
-import { letterOf } from './bingo'
+import type { Voice, WinKind } from './bingo'
 
 let ctx: AudioContext | undefined
 let noise: AudioBuffer | undefined
@@ -49,25 +49,51 @@ export function playWin() {
   [523, 659, 784, 1047].forEach(f => tone(f, 1.05, 1.8, 0.1, 'triangle'))
 }
 
-const SPOKEN = { B: 'Bê', I: 'Í', N: 'Êne', G: 'Gê', O: 'Ó' }
 
-function portuguese() {
-  const all = speechSynthesis.getVoices().filter(v => /^pt/i.test(v.lang))
-  const br = all.filter(v => /^pt[-_]br/i.test(v.lang))
-  // Vozes instaladas no computador funcionam mesmo sem internet.
-  return br.find(v => v.localService) ?? br[0] ?? all[0]
+/** Bola correndo pela canaleta. */
+export function playRoll(seconds: number) {
+  const c = audio(), t = c.currentTime
+  const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain()
+  s.buffer = noise!; s.loop = true
+  f.type = 'bandpass'; f.Q.value = 2.5
+  f.frequency.setValueAtTime(700, t); f.frequency.linearRampToValueAtTime(280, t + seconds)
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.13, t + 0.15); g.gain.exponentialRampToValueAtTime(0.0001, t + seconds)
+  s.connect(f).connect(g).connect(c.destination)
+  s.start(t); s.stop(t + seconds)
 }
-export function say(text: string) {
-  if (!('speechSynthesis' in window)) return
-  speechSynthesis.cancel()
-  const u = new SpeechSynthesisUtterance(text)
-  const voice = portuguese()
-  if (voice) u.voice = voice
-  u.lang = voice?.lang ?? 'pt-BR'
-  u.rate = 0.92
-  speechSynthesis.speak(u)
+export function playClack() { tone(1900, 0, 0.07, 0.16, 'triangle'); tone(1240, 0.015, 0.09, 0.12, 'triangle') }
+
+// Voz: gravações neurais em public/voz, iguais em qualquer computador e disponíveis sem internet.
+const clips = new Map<string, Promise<AudioBuffer>>()
+let speaking: AudioBufferSourceNode | undefined
+let turn = 0
+
+function clip(voice: Voice, name: number | WinKind) {
+  const url = `${import.meta.env.BASE_URL}voz/${voice}/${name}.mp3`
+  let p = clips.get(url)
+  if (!p) {
+    p = fetch(url).then(r => { if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.arrayBuffer() }).then(b => audio().decodeAudioData(b))
+    p.catch(() => clips.delete(url))
+    clips.set(url, p)
+  }
+  return p
 }
-export const sayBall = (n: number) =>
-  say(`${SPOKEN[letterOf(n)]}, ${n}.${n > 10 ? ` ${String(n).split('').join(', ')}.` : ''}`)
-export const hush = () => { if ('speechSynthesis' in window) speechSynthesis.cancel() }
-if ('speechSynthesis' in window) speechSynthesis.getVoices() // inicia o carregamento das vozes
+export const prepare = (voice: Voice, name: number | WinKind) => { if (voice) clip(voice, name).catch(() => {}) }
+export async function say(voice: Voice, name: number | WinKind) {
+  if (!voice) return
+  hush()
+  const mine = turn
+  try {
+    const buffer = await clip(voice, name)
+    if (mine !== turn) return
+    speaking = audio().createBufferSource()
+    speaking.buffer = buffer
+    speaking.connect(audio().destination)
+    speaking.start()
+  } catch (e) { console.warn('Voz indisponível', e) }
+}
+export function hush() {
+  turn++
+  try { speaking?.stop() } catch { /* ainda não tinha começado */ }
+  speaking = undefined
+}

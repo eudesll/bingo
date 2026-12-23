@@ -11,6 +11,15 @@
 .bgrid .hit { background: var(--c); color: #fff; border-color: var(--c) } .bgrid .hit svg { fill: #fff } .bgrid .win { box-shadow: 0 0 0 1.1cqmin #f7c22e; z-index: 1 }
 .bcard footer { flex: 0 0 6.2cqh; display: flex; align-items: center; justify-content: space-between; padding: 0 3.5cqmin; font: 600 min(3.3cqh, 4.6cqw) / 1 'Figtree Variable', sans-serif } .bcard footer b { font-size: 1.25em }
 
+/* Barra decorativa de cada tema no pé do título da cartela */
+[data-theme='natal'] { --motif: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2744%27 height=%2720%27 viewBox=%270 0 44 20%27%3E%3Cpath d=%27M0 20V14Q11 5 22 14T44 14V20Z%27 fill=%27%23fff%27/%3E%3Ccircle cx=%278%27 cy=%274%27 r=%271.6%27 fill=%27%23fff%27/%3E%3Ccircle cx=%2731%27 cy=%276%27 r=%272%27 fill=%27%23fff%27/%3E%3C/svg%3E") }
+[data-theme='arraial'] { --motif: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2744%27 height=%2720%27 viewBox=%270 0 44 20%27%3E%3Cpath d=%27M2 0H20V18L11 11 2 18Z%27 fill=%27%23ffd23f%27/%3E%3Cpath d=%27M24 0H42V18L33 11 24 18Z%27 fill=%27%237fe3d8%27/%3E%3C/svg%3E") }
+[data-theme='tropical'] { --motif: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2744%27 height=%2720%27 viewBox=%270 0 44 20%27%3E%3Cpath d=%27M0 20V13Q11 2 22 13T44 13V20Z%27 fill=%27%238ff0e2%27/%3E%3Cpath d=%27M0 20V17Q11 8 22 17T44 17V20Z%27 fill=%27%23fff3c4%27/%3E%3C/svg%3E") }
+[data-theme='carnaval'] { --motif: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2744%27 height=%2720%27 viewBox=%270 0 44 20%27%3E%3Cpath d=%27M0 20L11 4 22 20Z%27 fill=%27%23ffd23f%27/%3E%3Cpath d=%27M22 20L33 4 44 20Z%27 fill=%27%233ee0c5%27/%3E%3C/svg%3E") }
+[data-theme='classico'] { --motif: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2744%27 height=%2720%27 viewBox=%270 0 44 20%27%3E%3Cpath d=%27M22 2L34 11 22 20 10 11Z%27 fill=%27%23ecd09a%27/%3E%3Ccircle cx=%270%27 cy=%2711%27 r=%273.500%27 fill=%27%23ecd09a%27/%3E%3Ccircle cx=%2744%27 cy=%2711%27 r=%273.500%27 fill=%27%23ecd09a%27/%3E%3C/svg%3E") }
+.bcard header { position: relative; padding-bottom: 5cqmin } .bcard header::after { content: ''; position: absolute; inset: auto 0 -.2cqmin; height: 4.2cqmin; background: var(--motif) center bottom / auto 100% repeat-x }
+.bcard.has-image header { flex-basis: 23cqh; padding: 2.4cqmin 2cqmin 4.8cqmin } .economy .bcard header::after { display: none }
+
 .print-view { padding: 0 0 40px; }
 .print-bar { position: sticky; top: 0; z-index: 5; background: var(--bg2); border-bottom: 1px solid var(--line); padding: 14px 24px; flex-wrap: wrap }
 .print-options { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: end } .print-options > div { display: grid; gap: 4px } .print-options input[type='number'] { width: 86px } .print-options .switch { min-height: 46px }

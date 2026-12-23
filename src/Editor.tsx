@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, ImagePlus, RefreshCw, Save, Trash2 } from 'lucide-react'
-import { lotCode, makeCards, MAX_CARDS, randomSeed, THEMES, WIN_KINDS, WINS, type Game, type PerPage, type ThemeId } from './bingo'
+import { ArrowLeft, ImagePlus, RefreshCw, Save, Trash2, Volume2 } from 'lucide-react'
+import { lotCode, makeCards, MAX_CARDS, randomSeed, THEMES, WIN_KINDS, WINS, type Game, type PerPage, type ThemeId, type Voice } from './bingo'
+import { hush, say } from './audio'
+import { Garland, Scenery } from './Scenery'
 import { readImage } from './store'
-import { BingoCard, Confirm, Lights, PatternIcon, type Ask } from './ui'
+import { BingoCard, Confirm, PatternIcon, type Ask } from './ui'
 
 function ImageField({ label, hint, value, onChange, notify }: {
   label: string; hint: string; value?: string; onChange: (v?: string) => void; notify: (t: string) => void
@@ -30,7 +32,7 @@ function ImageField({ label, hint, value, onChange, notify }: {
   )
 }
 
-export function Editor({ initial, isNew, onSave, notify }: { initial: Game; isNew?: boolean; onSave: (g: Game) => void; notify: (t: string) => void }) {
+export function Editor({ initial, isNew, onTheme, onSave, notify }: { initial: Game; isNew?: boolean; onTheme: (t: ThemeId) => void; onSave: (g: Game) => void; notify: (t: string) => void }) {
   const [g, setG] = useState(initial)
   const [count, setCount] = useState(String(initial.cardCount))
   const [error, setError] = useState('')
@@ -41,7 +43,7 @@ export function Editor({ initial, isNew, onSave, notify }: { initial: Game; isNe
   const set = (patch: Partial<Game>) => setG(old => ({ ...old, ...patch }))
   const sample = useMemo(() => makeCards(g.seed, 1)[0], [g.seed])
 
-  useEffect(() => { document.documentElement.dataset.theme = g.theme }, [g.theme])
+  useEffect(() => { onTheme(g.theme) }, [g.theme])
   useEffect(() => {
     if (!dirty) return
     const warn = (e: BeforeUnloadEvent) => e.preventDefault()
@@ -61,7 +63,7 @@ export function Editor({ initial, isNew, onSave, notify }: { initial: Game; isNe
 
   return (
     <main className="editor">
-      <Lights />
+      <Garland theme={g.theme} />
       <header className="bar">
         <button className="btn ghost" onClick={() => dirty ? setAsk({ title: 'Sair sem salvar?', text: 'As mudanças feitas nesta tela serão perdidas.', yes: 'Sair sem salvar', run: leave }) : leave()}><ArrowLeft /> Voltar</button>
         <h1>{isNew ? 'Novo jogo' : 'Editar jogo'}</h1>
@@ -83,7 +85,7 @@ export function Editor({ initial, isNew, onSave, notify }: { initial: Game; isNe
                 {(Object.keys(THEMES) as ThemeId[]).map(t => (
                   <label key={t} className="theme" data-theme={t}>
                     <input type="radio" name="theme" checked={g.theme === t} onChange={() => set({ theme: t })} />
-                    <i /><span>{THEMES[t]}</span>
+                    <i><Scenery theme={t} mini /></i><span>{THEMES[t]}</span>
                   </label>
                 ))}
               </div>
@@ -135,7 +137,17 @@ export function Editor({ initial, isNew, onSave, notify }: { initial: Game; isNe
 
           <section className="panel">
             <h2>Sorteio</h2>
-            <label className="switch"><input type="checkbox" checked={g.voice} onChange={e => set({ voice: e.target.checked })} /><span>Voz anunciando os números</span></label>
+            <div className="field">
+              <span className="label">Voz que anuncia os números</span>
+              <div className="row voice">
+                <div className="segments" role="radiogroup" aria-label="Voz">
+                  {([['dora', 'Feminina'], ['alex', 'Masculina'], ['', 'Sem voz']] as [Voice, string][]).map(([v, label]) => (
+                    <label key={label}><input type="radio" name="voice" checked={g.voice === v} onChange={() => { set({ voice: v }); hush() }} /><span>{label}</span></label>
+                  ))}
+                </div>
+                {g.voice && <button type="button" className="btn ghost" onClick={() => say(g.voice, 1 + Math.floor(Math.random() * 75))}><Volume2 /> Ouvir</button>}
+              </div>
+            </div>
             <label className="switch"><input type="checkbox" checked={g.sound} onChange={e => set({ sound: e.target.checked })} /><span>Efeitos sonoros</span></label>
             <div className="field">
               <label className="label" htmlFor="auto">Pausa entre bolas no modo automático: {g.autoSeconds} segundos</label>

@@ -17,6 +17,8 @@ Bingo de 75 bolas para abrir na TV: cadastro de jogos, cartelas para imprimir em
 | C | Conferir cartela |
 | F | Tela cheia |
 
+O **Jingle Bingo dos Milfont** já vem pronto, com as mesmas 30 cartelas em qualquer computador. Ele não precisa ser exportado, a menos que você o edite.
+
 ## Desenvolvimento
 
 ```bash
@@ -27,3 +29,5 @@ npm run deploy   # testa, gera e publica na branch gh-pages
 ```
 
 As cartelas são calculadas a partir da semente de cada jogo (`makeCards`, em `src/bingo.ts`). Mudar esse algoritmo invalida cartelas já impressas; um teste avisa se isso acontecer.
+
+As imagens do jogo padrão são geradas em 3D por `arte/arte.ts`. As vozes em `public/voz` foram gravadas com o modelo neural [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (licença Apache 2.0). As fontes Titan One, Lobster e Figtree usam a licença SIL OFL.

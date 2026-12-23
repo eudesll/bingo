@@ -10,7 +10,7 @@ export default defineConfig({
     // Guarda o site no navegador: depois da primeira visita ele abre sem internet.
     VitePWA({
       registerType: 'autoUpdate',
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,woff2}'] },
+      workbox: { globPatterns: ['**/*.{js,css,html,svg,woff2,webp,mp3}'], globIgnores: ['**/*latin-ext*'] },
       manifest: {
         name: 'Bingo da Família', short_name: 'Bingo', lang: 'pt-BR',
         theme_color: '#07241c', background_color: '#07241c', display: 'standalone',
