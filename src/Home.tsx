@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Copy, Download, Pencil, Play, Plus, Printer, RotateCcw, Trash2, Upload } from 'lucide-react'
+import { Copy, Download, Pencil, Play, Plus, Printer, RotateCcw, Smartphone, Trash2, Upload } from 'lucide-react'
 import { DEFAULT_GAME, randomSeed, range, type Game } from './bingo'
 import { buildDefaultGame, exportGames, readImport } from './store'
 import { Confirm, type Ask } from './ui'
@@ -54,8 +54,9 @@ export function Home({ games, onSave, onRemove, notify }: {
                 {g.titleImage && <h2>{g.name}</h2>}
                 <p>{g.cardCount} {g.cardCount === 1 ? 'cartela' : 'cartelas'}{g.drawn.length > 0 && <> · <b>em andamento, {g.drawn.length} de 75</b></>}</p>
                 <div className="row">
-                  <a className="btn primary" href={`#/jogar/${g.id}`}><Play /> {g.drawn.length ? 'Continuar' : 'Jogar'}</a>
-                  <a className="btn ghost" href={`#/imprimir/${g.id}`}><Printer /> Imprimir cartelas</a>
+                  <a className="btn primary" href={`#/jogar/${g.id}`}><Play /> {g.drawn.length ? 'Continuar na TV' : 'Jogar na TV'}</a>
+                  <a className="btn ghost solo" href={`#/celular/${g.id}`}><Smartphone /> Só no celular</a>
+                  <a className="btn ghost" href={`#/imprimir/${g.id}`}><Printer /> Imprimir</a>
                 </div>
                 <div className="row tools">
                   <a className="tool" href={`#/editar/${g.id}`}><Pencil /> Editar</a>

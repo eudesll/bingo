@@ -110,3 +110,16 @@ export function Confirm({ ask, onClose }: { ask: Ask; onClose: () => void }) {
     </Dialog>
   )
 }
+
+/** Mantém a tela acesa durante a partida. */
+export function useWakeLock() {
+  useEffect(() => {
+    let wake: WakeLockSentinel | undefined, alive = true
+    const get = () => {
+      if (document.visibilityState === 'visible') navigator.wakeLock?.request('screen').then(w => { if (alive) wake = w; else void w.release() }, () => {})
+    }
+    get()
+    document.addEventListener('visibilitychange', get)
+    return () => { alive = false; void wake?.release(); document.removeEventListener('visibilitychange', get) }
+  }, [])
+}

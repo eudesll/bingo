@@ -19,6 +19,12 @@ Bingo de 75 bolas para abrir na TV: cadastro de jogos, cartelas para imprimir em
 
 O **Jingle Bingo dos Milfont** já vem pronto, com as mesmas 30 cartelas em qualquer computador. Ele não precisa ser exportado, a menos que você o edite.
 
+## Celular do apresentador
+
+- **Controle da TV:** no jogo aberto na TV, clique no ícone de celular e leia o código QR. Os dois aparelhos precisam de internet. O servidor público do [PeerJS](https://peerjs.com) apresenta um ao outro; os comandos seguem cifrados por WebRTC.
+- **Sem TV:** na lista de jogos, toque em **Só no celular**. Funciona sem internet depois da primeira visita.
+- **Se a TV cair:** o celular conectado mostra **Continuar aqui** e assume a partida com as bolas e os ganhadores.
+
 ## Desenvolvimento
 
 ```bash

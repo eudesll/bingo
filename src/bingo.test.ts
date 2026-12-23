@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { parseCommand, validateAward } from './match'
 import { checkWin, DEFAULT_GAME, drawNext, makeCards, newGame, normalizeGame, WIN_KINDS, WINS } from './bingo'
 
 describe('cartelas', () => {
@@ -95,5 +96,20 @@ describe('importação', () => {
     const g = normalizeGame({ name: 'x', seed: 1, cardCount: 1e9, perPage: 3, theme: 'toString', wins: ['nada'], drawn: [0, 5, 5, 99, 'a'], titleImage: 'http://x' })!
     expect(g).toMatchObject({ cardCount: 500, perPage: 4, theme: 'natal', drawn: [5], wins: WIN_KINDS })
     expect(g.titleImage).toBeUndefined()
+  })
+})
+
+describe('controle remoto', () => {
+  it('aceita só comandos bem formados', () => {
+    expect(parseCommand({ t: 'draw', extra: 1 })).toEqual({ t: 'draw' })
+    for (const bad of [null, 'draw', { t: 'apagar' }, { t: 'auto', on: 'sim' }, { t: 'award', card: 1.5, kind: 'linha' }, { t: 'award', card: 1, kind: 'toString' }]) expect(parseCommand(bad)).toBeUndefined()
+  })
+  it('só premia cartela que fechou, uma vez por padrão', () => {
+    const g = { ...newGame(), seed: 7, cardCount: 3 }, row = makeCards(7, 2)[1].slice(0, 5)
+    expect(validateAward(g, 2, 'linha', row)).toEqual({ card: 2, kind: 'linha', ball: 5 })
+    expect(validateAward(g, 2, 'linha', row.slice(1))).toBeUndefined()
+    expect(validateAward(g, 4, 'linha', row)).toBeUndefined()
+    expect(validateAward({ ...g, wins: ['cheia'] }, 2, 'linha', row)).toBeUndefined()
+    expect(validateAward({ ...g, winners: [{ card: 2, kind: 'linha', ball: 5 }] }, 2, 'linha', row)).toBeUndefined()
   })
 })

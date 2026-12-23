@@ -12,6 +12,8 @@ import { Home } from './Home'
 import { Editor } from './Editor'
 import { PrintView } from './PrintView'
 import { Play } from './Play'
+import { LocalPresenter, RemotePresenter } from './Presenter'
+import { validToken } from './remote'
 
 function useRoute() {
   const [hash, setHash] = useState(location.hash)
@@ -57,8 +59,8 @@ function App() {
 
   const game = games?.find(g => g.id === id)
   const [draftTheme, setDraftTheme] = useState<ThemeId>()
-  const editing = page === 'editar' || page === 'novo'
-  const theme = (editing && draftTheme) || game?.theme || (page !== 'novo' && games?.[0]?.theme) || 'natal'
+  const editing = page === 'editar' || page === 'novo' || page === 'controle'
+  const theme = (editing && draftTheme) || game?.theme || (page !== 'novo' && page !== 'controle' && games?.[0]?.theme) || 'natal'
   useEffect(() => { document.documentElement.dataset.theme = theme }, [theme])
   useEffect(() => { if (!editing) setDraftTheme(undefined) }, [editing])
   useEffect(() => { document.title = game?.name ? `${game.name} · Bingo` : 'Bingo da Família' }, [game?.name])
@@ -69,11 +71,13 @@ function App() {
   else if (game && page === 'editar') view = <Editor key={id} initial={game} onTheme={setDraftTheme} onSave={save} notify={notify} />
   else if (game && page === 'imprimir') view = <PrintView game={game} onChange={save} />
   else if (game && page === 'jogar') view = <Play key={id} game={game} onChange={save} />
+  else if (game && page === 'celular') view = <LocalPresenter key={id} game={game} onChange={save} />
+  else if (page === 'controle' && validToken(id)) view = <RemotePresenter key={id} token={id} games={games} onTheme={setDraftTheme} onTakeOver={save} />
   else view = <Home games={games} onSave={save} onRemove={remove} notify={notify} />
 
   return (
     <>
-      {page !== 'imprimir' && <><Scenery theme={theme} /><Ambience theme={theme} /></>}
+      {page !== 'imprimir' && <><Scenery theme={theme} />{page !== 'celular' && page !== 'controle' && <Ambience theme={theme} />}</>}
       {view}
       <div className={`toast ${message ? 'show' : ''}`} role="status">{message}</div>
     </>

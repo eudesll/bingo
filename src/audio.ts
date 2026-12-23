@@ -4,7 +4,12 @@ let ctx: AudioContext | undefined
 let noise: AudioBuffer | undefined
 
 function audio() {
-  ctx ??= new AudioContext()
+  if (!ctx) {
+    ctx = new AudioContext()
+    // No iPhone, toca mesmo com a chave lateral no silencioso.
+    const session = (navigator as { audioSession?: { type: string } }).audioSession
+    if (session) session.type = 'playback'
+  }
   if (ctx.state === 'suspended') void ctx.resume()
   if (!noise) {
     noise = ctx.createBuffer(1, ctx.sampleRate * 0.2, ctx.sampleRate)
@@ -13,6 +18,9 @@ function audio() {
   }
   return ctx
 }
+
+/** Chame dentro de um toque: celulares só liberam o som depois dele. */
+export const unlock = () => { audio() }
 
 function tone(freq: number, at: number, dur: number, gain: number, type: OscillatorType = 'sine') {
   const c = audio(), t = c.currentTime + at
